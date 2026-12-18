@@ -1,6 +1,7 @@
 services:
   mega-hub:
     build: .
+    init: true # node as PID 1 ignores SIGTERM
     env_file: .env
     environment:
       HOST: 0.0.0.0
