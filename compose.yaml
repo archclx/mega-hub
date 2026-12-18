@@ -1,0 +1,12 @@
+services:
+  mega-hub:
+    build: .
+    env_file: .env
+    environment:
+      HOST: 0.0.0.0
+      DB_PATH: /data/hub.db
+    ports:
+      - "127.0.0.1:8787:8787" # loopback only; put a TLS reverse proxy / VPN in front before exposing
+    volumes:
+      - ./data:/data
+    restart: unless-stopped
