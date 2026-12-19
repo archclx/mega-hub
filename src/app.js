@@ -1,17 +1,24 @@
-import { createHash, timingSafeEqual } from 'node:crypto'
+import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import http from 'node:http'
 import { encrypt, decrypt } from './crypto.js'
-import { login as megaLogin, egressIp, toItem } from './mega.js'
+import { login as megaLogin, egressIp, toItem, friendlyError } from './mega.js'
 
 const INDEX = new URL('../public/index.html', import.meta.url)
-const sha = s => createHash('sha256').update(s).digest()
+
+const hashPassword = (pw, salt = randomBytes(16).toString('hex')) => `${salt}:${scryptSync(pw, salt, 32).toString('hex')}`
+const checkPassword = (pw, stored) => {
+  const [salt, hash] = stored.split(':')
+  return timingSafeEqual(Buffer.from(hash, 'hex'), scryptSync(pw, salt, 32))
+}
+const cookieToken = req => /(?:^|;\s*)hub=([a-f0-9]{64})/.exec(req.headers.cookie || '')?.[1]
 
 class HttpError extends Error {
-  constructor (status, msg) { super(msg); this.status = status }
+  constructor (status, msg, extra) { super(msg); this.status = status; this.extra = extra }
 }
 
-export function createApp ({ db, key, adminPassword, login = megaLogin }) {
+export function createApp ({ db, key, login = megaLogin }) {
+  const tokens = new Set() // browser sessions; in memory, so a restart signs you out
   const sessions = new Map() // accountId -> Promise<Storage>
   const routes = []
   const route = (method, path, fn) => routes.push([method, new RegExp(`^${path}$`), fn])
@@ -33,8 +40,13 @@ export function createApp ({ db, key, adminPassword, login = megaLogin }) {
     id = String(id)
     if (!sessions.has(id)) {
       const r = row(id)
-      const p = login({ email: r.email, password: decrypt(key, r.password), proxy: decrypt(key, r.proxy), code })
-      p.catch(() => sessions.delete(id))
+      const proxy = decrypt(key, r.proxy)
+      const p = login({ email: r.email, password: decrypt(key, r.password), proxy, code }).catch(e => {
+        sessions.delete(id)
+        const f = friendlyError(e, !!proxy)
+        throw new HttpError(f.status, f.error, { needs2fa: f.needs2fa })
+      })
+      p.catch(() => {})
       sessions.set(id, p)
     }
     return sessions.get(id)
@@ -58,24 +70,42 @@ export function createApp ({ db, key, adminPassword, login = megaLogin }) {
   }
 
   // --- accounts ---
+  // proxy credentials never leave the server; the UI only gets scheme and host
+  const proxyLabel = blob => {
+    const raw = decrypt(key, blob)
+    if (!raw) return null
+    try { const u = new URL(raw); return { scheme: u.protocol.slice(0, -1), host: u.host } } catch { return { scheme: 'proxy', host: '?' } }
+  }
   route('GET', '/api/accounts', () =>
-    db.prepare('select id, label, email, proxy is not null as hasProxy from accounts order by id').all()
-      .map(a => ({ ...a, hasProxy: !!a.hasProxy, connected: sessions.has(String(a.id)) })))
+    db.prepare('select id, label, email, proxy from accounts order by id').all()
+      .map(a => ({ id: a.id, label: a.label, email: a.email, proxy: proxyLabel(a.proxy), connected: sessions.has(String(a.id)) })))
 
-  route('POST', '/api/accounts', ({ body }) => {
-    const { label, email, password, proxy } = body
-    if (!label || !email || !password) throw new HttpError(400, 'label, email and password are required')
+  // signs in before saving, so a typo never lands in the account list
+  route('POST', '/api/accounts', async ({ body }) => {
+    const { email, password, code } = body
+    const proxy = body.proxy?.trim() || null
+    const label = body.label?.trim() || email?.split('@')[0]
+    if (!email || !password) throw new HttpError(400, 'Enter the account’s email and password.')
+    if (proxy && !/^(https?|socks5h?|socks4a?):\/\/[^\s]+$/.test(proxy)) throw new HttpError(400, 'Proxy must look like socks5h://user:pass@host:1080 or http://host:8080.')
+    let s
+    try { s = await login({ email, password, proxy, code }) } catch (e) {
+      const f = friendlyError(e, !!proxy)
+      throw new HttpError(f.status, f.error, { needs2fa: f.needs2fa })
+    }
     const r = db.prepare('insert into accounts (label, email, password, proxy) values (?, ?, ?, ?)')
-      .run(label, email, encrypt(key, password), encrypt(key, proxy || null))
-    return { id: Number(r.lastInsertRowid) }
+      .run(label, email, encrypt(key, password), encrypt(key, proxy))
+    const id = String(r.lastInsertRowid)
+    sessions.set(id, Promise.resolve(s))
+    return { id: Number(id) }
   })
 
   route('PATCH', '/api/accounts/(\\d+)', ({ params: [id], body }) => {
     row(id)
-    if (body.label) db.prepare('update accounts set label = ? where id = ?').run(body.label, id)
+    if (body.proxy && !/^(https?|socks5h?|socks4a?):\/\/[^\s]+$/.test(body.proxy.trim())) throw new HttpError(400, 'Proxy must look like socks5h://user:pass@host:1080 or http://host:8080.')
+    if (body.label?.trim()) db.prepare('update accounts set label = ? where id = ?').run(body.label.trim(), id)
     if (body.password) db.prepare('update accounts set password = ? where id = ?').run(encrypt(key, body.password), id)
     // '' clears the proxy, undefined leaves it alone
-    if (body.proxy !== undefined) db.prepare('update accounts set proxy = ? where id = ?').run(encrypt(key, body.proxy || null), id)
+    if (body.proxy !== undefined) db.prepare('update accounts set proxy = ? where id = ?').run(encrypt(key, body.proxy?.trim() || null), id)
     if (body.password || body.proxy !== undefined) drop(id)
     return { ok: true }
   })
@@ -163,12 +193,12 @@ export function createApp ({ db, key, adminPassword, login = megaLogin }) {
     return { ok: true }
   })
 
-  // moves to Rubbish Bin; deleting from inside the bin is permanent (megajs default)
+  // moves to Rubbish Bin unless permanent: true (megajs also deletes for good when the parent is the bin)
   route('POST', '/api/a/(\\d+)/delete', async ({ params: [id], body }) => {
     const s = await storage(id)
     const f = node(s, body.node)
     if (f === s.root || f === s.trash) throw new HttpError(400, 'cannot delete root')
-    await f.delete()
+    await f.delete(body.permanent === true ? true : undefined)
     return { ok: true }
   })
 
@@ -180,12 +210,49 @@ export function createApp ({ db, key, adminPassword, login = megaLogin }) {
     return { ok: true }
   })
 
-  // --- http plumbing ---
-  const expected = sha(`admin:${adminPassword}`)
-  const authed = req => {
-    const m = /^Basic (.+)$/.exec(req.headers.authorization || '')
-    return !!m && timingSafeEqual(sha(Buffer.from(m[1], 'base64').toString()), expected)
+  // --- admin auth ---
+  const stored = () => db.prepare("select value from settings where key = 'admin'").get()?.value
+  const signIn = res => {
+    const t = randomBytes(32).toString('hex')
+    tokens.add(t)
+    res.setHeader('set-cookie', `hub=${t}; HttpOnly; SameSite=Strict; Path=/; Max-Age=2592000`)
   }
+
+  route('POST', '/api/setup', ({ body, res }) => {
+    if (stored()) throw new HttpError(409, 'Already set up. Sign in instead.')
+    if (typeof body.password !== 'string' || body.password.length < 8) throw new HttpError(400, 'Use at least 8 characters.')
+    db.prepare("insert into settings (key, value) values ('admin', ?)").run(hashPassword(body.password))
+    signIn(res)
+    return { ok: true }
+  })
+
+  route('POST', '/api/login', async ({ body, res }) => {
+    const h = stored()
+    if (!h) throw new HttpError(409, 'Set a password first.')
+    if (typeof body.password !== 'string' || !checkPassword(body.password, h)) {
+      await new Promise(r => setTimeout(r, 400)) // slow down guessing
+      throw new HttpError(401, 'Wrong password.')
+    }
+    signIn(res)
+    return { ok: true }
+  })
+
+  route('POST', '/api/logout', ({ req, res }) => {
+    tokens.delete(cookieToken(req))
+    res.setHeader('set-cookie', 'hub=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0')
+    return { ok: true }
+  })
+
+  route('POST', '/api/password', ({ body }) => {
+    const h = stored()
+    if (typeof body.current !== 'string' || !checkPassword(body.current, h)) throw new HttpError(401, 'Current password is wrong.')
+    if (typeof body.password !== 'string' || body.password.length < 8) throw new HttpError(400, 'Use at least 8 characters.')
+    db.prepare("update settings set value = ? where key = 'admin'").run(hashPassword(body.password))
+    return { ok: true }
+  })
+
+  const PUBLIC = new Set(['/api/state', '/api/setup', '/api/login'])
+  route('GET', '/api/state', ({ req }) => ({ setup: !stored(), authed: tokens.has(cookieToken(req)) }))
 
   const readJson = req => new Promise((resolve, reject) => {
     let s = ''
@@ -200,16 +267,15 @@ export function createApp ({ db, key, adminPassword, login = megaLogin }) {
   })
 
   const server = http.createServer(async (req, res) => {
-    if (!authed(req)) {
-      res.writeHead(401, { 'www-authenticate': 'Basic realm="mega-hub"' })
-      return res.end()
-    }
     const url = new URL(req.url, 'http://x')
     if (req.method === 'GET' && url.pathname === '/') {
-      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' })
       return res.end(readFileSync(INDEX))
     }
     try {
+      if (!PUBLIC.has(url.pathname) && !tokens.has(cookieToken(req))) throw new HttpError(401, 'Sign in first.')
+      // SameSite=Strict covers CSRF in modern browsers; the JSON content type blocks plain form posts too
+      if (['POST', 'PATCH', 'DELETE'].includes(req.method) && !String(req.headers['content-type']).startsWith('application/json')) throw new HttpError(415, 'JSON only.')
       for (const [method, re, fn] of routes) {
         const m = re.exec(url.pathname)
         if (!m || method !== req.method) continue
@@ -225,7 +291,7 @@ export function createApp ({ db, key, adminPassword, login = megaLogin }) {
     } catch (e) {
       if (res.headersSent) return res.destroy()
       res.writeHead(e.status || 502, { 'content-type': 'application/json' })
-      res.end(JSON.stringify({ error: e.message || String(e) }))
+      res.end(JSON.stringify({ error: e.message || String(e), ...e.extra }))
     }
   })
 

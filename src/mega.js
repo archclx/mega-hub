@@ -27,5 +27,15 @@ export const toItem = f => ({
   name: f.name,
   dir: !!f.directory,
   size: f.size || 0,
-  mtime: f.timestamp || 0
+  mtime: f.timestamp || 0,
+  shared: !!f.shareURL
 })
+
+// megajs error strings -> something a person can act on
+export function friendlyError (e, viaProxy) {
+  const m = String(e?.message || e)
+  if (m.includes('EMFAREQUIRED')) return { status: 422, error: 'This account has two-factor authentication. Enter the 6-digit code.', needs2fa: true }
+  if (m.includes('ENOENT (-9)')) return { status: 422, error: 'MEGA didn’t accept that email and password.' }
+  if (/ECONNREFUSED|ETIMEDOUT|EHOSTUNREACH|ENOTFOUND|Socks|proxy|socket/i.test(m)) return { status: 502, error: `Couldn’t reach MEGA${viaProxy ? ' through the proxy' : ''}: ${m}` }
+  return { status: 502, error: m }
+}
