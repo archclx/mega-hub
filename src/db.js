@@ -17,5 +17,7 @@ export function openDb (path) {
   // added after v0.1: per-account colour
   const cols = db.prepare('pragma table_info(accounts)').all().map(c => c.name)
   if (!cols.includes('color')) db.exec('alter table accounts add column color text')
+  // saved MEGA session (encrypted), so restarts resume instead of logging in again
+  if (!cols.includes('session')) db.exec('alter table accounts add column session text')
   return db
 }
