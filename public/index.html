@@ -439,7 +439,7 @@ function renderSidebar () {
   ]) }, tIcon('gear', 18))
   aside.replaceChildren(
     h('div', { class: 'side-head' }, h('span', { class: 'wordmark', text: 'mega-hub' }), mute, gear),
-    S.accounts.length > 1 ? allRow() : null,
+    ...(S.accounts.length > 1 ? [allRow()] : []), // replaceChildren would print a null as text
     ...S.accounts.map(acctCard),
     h('button', { class: 'add', type: 'button', 'data-ui-sound': 'press', onclick: addAccount }, h('span', { class: 'plus' }, ico('plus')), S.accounts.length ? 'Add account' : 'Add your first account'))
 }
