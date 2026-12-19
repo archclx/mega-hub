@@ -12,6 +12,7 @@ export function openDb (path) {
     email text not null,
     password text not null,
     proxy text
-  )`)
+  );
+  create table if not exists settings (key text primary key, value text not null)`)
   return db
 }
