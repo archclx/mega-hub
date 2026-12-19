@@ -5,6 +5,11 @@ import { encrypt, decrypt } from './crypto.js'
 import { login as megaLogin, egressIp, toItem, friendlyError } from './mega.js'
 
 const INDEX = new URL('../public/index.html', import.meta.url)
+// fixed allowlist: no path from the URL ever reaches the filesystem
+const ASSETS = {
+  '/assets/tactile.js': ['text/javascript', new URL('../public/assets/tactile.js', import.meta.url)],
+  '/assets/tokens.css': ['text/css', new URL('../public/assets/tokens.css', import.meta.url)]
+}
 
 const hashPassword = (pw, salt = randomBytes(16).toString('hex')) => `${salt}:${scryptSync(pw, salt, 32).toString('hex')}`
 const checkPassword = (pw, stored) => {
@@ -137,7 +142,7 @@ export function createApp ({ db, key, login = megaLogin }) {
     const s = await storage(id)
     const folder = node(s, query.get('folder'), { dir: true })
     const path = []
-    for (let f = folder; f; f = f.parent) path.unshift({ id: f.nodeId, name: f === s.root ? 'Cloud Drive' : f === s.trash ? 'Rubbish Bin' : f.name })
+    for (let f = folder; f; f = f.parent) path.unshift({ id: f.nodeId, name: f === s.root ? 'Cloud drive' : f === s.trash ? 'Rubbish bin' : f.name })
     const items = (folder.children || []).map(toItem)
       .sort((a, b) => (b.dir - a.dir) || a.name.localeCompare(b.name))
     return { folder: folder.nodeId, path, items, trash: s.trash?.nodeId }
@@ -271,6 +276,11 @@ export function createApp ({ db, key, login = megaLogin }) {
     if (req.method === 'GET' && url.pathname === '/') {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' })
       return res.end(readFileSync(INDEX))
+    }
+    if (req.method === 'GET' && ASSETS[url.pathname]) {
+      const [type, file] = ASSETS[url.pathname]
+      res.writeHead(200, { 'content-type': `${type}; charset=utf-8`, 'cache-control': 'no-cache' })
+      return res.end(readFileSync(file))
     }
     try {
       if (!PUBLIC.has(url.pathname) && !tokens.has(cookieToken(req))) throw new HttpError(401, 'Sign in first.')

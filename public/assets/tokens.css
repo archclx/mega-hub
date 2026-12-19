@@ -1,0 +1,113 @@
+/* tokens.css — shared design tokens for the tactile family.
+ * Two archetypes, one vocabulary. Set data-theme="keeby" or "jigg" on <html>.
+ * keeby: warm grey page, heavy rounded display (Nunito 800-900), orange keycap accent.
+ * jigg:  white page, one narrow column, Inter only, ink black + soft tiles.
+ * slide: warm paper page inside a ruled frame, tight grotesk, two-tone headlines with inline chips,
+ *        product-UI mocks as the illustrations (see mocks.css).
+ */
+/* mega-hub: Google Fonts @import removed so the hub makes no third-party requests; system fonts are the fallback. */
+
+:root {
+  --font-ui: 'Inter', -apple-system, system-ui, sans-serif;
+  --font-display: 'Nunito', 'Inter', system-ui, sans-serif;
+  --font-hand: 'Gochi Hand', 'Virgil', cursive;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --ink: #0a0a0a; --ink-2: #262626; --muted: #737373; --faint: #a3a3a3; --rule: #e5e5e5;
+  --page: #f5f5f5; --card: #ffffff; --tile: #f5f5f7; --chip: #ffffff;
+  --accent: #ff8a1f; --accent-deep: #e0620a; --accent-soft: #ffe3c7; --live: #22c55e;
+
+  --r-card: 28px; --r-tile: 12px; --r-pill: 999px;
+  --shadow-chip: 0 1px 2px rgba(0,0,0,.05);
+  --shadow-card: 0 1px 2px rgba(0,0,0,.04), 0 8px 24px -12px rgba(0,0,0,.08);
+  --shadow-lift: 0 25px 50px -12px rgba(0,0,0,.25);
+
+  --ease-out: cubic-bezier(.22,1,.36,1);
+  --ease-spring: cubic-bezier(.34,1.56,.64,1);
+  --dur-fast: 160ms; --dur: 320ms; --dur-slow: 700ms;
+}
+html[data-theme="slide"] { --font-ui: 'Inter Tight', 'Inter', system-ui, sans-serif; --font-display: var(--font-ui); --font-serif: 'Instrument Serif', Georgia, serif;
+  --page: #f5f4f1; --card: #ecebe7; --tile: #ffffff; --chip: #ffffff; --rule: rgba(18,18,19,.09); --ink: #121213; --muted: #6d6c67; --faint: #a09f99;
+  --accent: #121213; --r-card: 28px; --r-tile: 14px; --shadow-chip: 0 1px 2px rgba(0,0,0,.06), 0 0 0 1px rgba(0,0,0,.06); }
+html[data-theme="jigg"] { --page: #ffffff; --tile: #f5f5f7; --card: #f4f4f6; --chip: #f5f5f7; --shadow-chip: none; --r-card: 20px; --accent: #0a0a0a; }
+
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--page); color: var(--ink); font-family: var(--font-ui);
+  -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+body { font-size: 15px; line-height: 1.5; letter-spacing: -.006em; }
+
+/* Display type: heavy rounded, very tight, short lines. */
+.t-display { font-family: var(--font-display); font-weight: 900; letter-spacing: -.035em; line-height: .98; margin: 0; }
+.t-display.xl { font-size: clamp(44px, 6vw, 72px); }
+.t-display.lg { font-size: clamp(34px, 4.2vw, 52px); }
+.t-sub { color: #525252; font-size: 17px; margin: 12px 0 0; }
+.t-lead { font-size: 15px; color: var(--ink); } .t-lead .dim { color: var(--muted); }
+.t-label { font-size: 13px; font-weight: 600; color: var(--ink); }
+.t-micro { font-size: 12px; color: #525252; }
+
+/* Pills: primary is solid ink with a nested price capsule. */
+.t-btn { display: inline-flex; align-items: center; gap: 10px; height: 46px; padding: 0 20px; border-radius: var(--r-pill);
+  font: 500 15px/1 var(--font-ui); border: 0; cursor: pointer; text-decoration: none; color: var(--ink); background: #ebebeb;
+  transition: transform var(--dur-fast) var(--ease-out), background var(--dur-fast); }
+.t-btn:active { transform: scale(.97); }
+.t-btn.primary { background: linear-gradient(#2a2a2a, #0f0f0f); color: #fff; }
+.t-btn.lg { height: 56px; padding: 0 22px 0 26px; font-size: 16px; }
+.t-btn .price { background: rgba(255,255,255,.16); border-radius: var(--r-pill); padding: 6px 10px; font-weight: 600; }
+.t-btn:not(.primary) .price { background: #4b4b4b; color: #fff; }
+.t-btn:focus-visible, .t-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+/* Chips: the white pill nav items floating on the grey page. */
+.t-chip { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 18px; border-radius: var(--r-pill);
+  background: var(--chip); font: 500 14px/1 var(--font-ui); color: var(--ink-2); border: 0; box-shadow: var(--shadow-chip); cursor: pointer; text-decoration: none; }
+.t-chip.ghost { background: transparent; box-shadow: none; }
+.t-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--live); box-shadow: 0 0 0 3px color-mix(in oklab, var(--live) 22%, transparent); }
+
+/* Cards: big radius, white on grey, no border. */
+.t-card { background: var(--card); border-radius: var(--r-card); box-shadow: var(--shadow-card); }
+.t-tile { background: var(--tile); border-radius: var(--r-tile); }
+
+/* Entrances used on both sites. */
+@keyframes t-fade-up { from { opacity: 0; filter: blur(6px); transform: translateY(16px); } to { opacity: 1; filter: blur(0); transform: none; } }
+@keyframes t-blur-in { from { opacity: 0; filter: blur(14px); transform: translateY(14px); } to { opacity: 1; filter: blur(0); transform: none; } }
+@keyframes t-keycap-pop { 0% { opacity: 0; filter: blur(4px); transform: scale(.5); } 40% { opacity: 1; filter: blur(0); transform: scale(1.15); } 60% { transform: scale(.95); } to { opacity: 1; transform: scale(1); } }
+@keyframes t-ripple { from { opacity: .5; transform: scale(.5); } to { opacity: 0; transform: scale(2.5); } }
+@keyframes t-nudge { 0%,100% { transform: translateX(0); } 50% { transform: translateX(6px); } }
+.t-in { animation: t-fade-up .7s var(--ease-out) both; animation-delay: calc(var(--i, 0) * 70ms); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; } }
+
+/* ---------------------------------------------------------------- slide archetype
+ * Two-tone display: first line ink, second line grey.  <h1 class="t-display t-two">Codex makes <span>viral clips.</span></h1>
+ * Inline chip inside a sentence or headline: <span class="t-ichip" style="--c:#3186ff">⚡ word</span>
+ */
+html[data-theme="slide"] .t-display { font-weight: 500; letter-spacing: -.035em; line-height: 1.02; }
+html[data-theme="slide"] body { letter-spacing: -.01em; }
+.t-two > span { display: block; color: var(--muted); }
+.t-ichip { --c: #3186ff; display: inline-flex; align-items: center; gap: .22em; padding: .02em .32em .06em; margin: 0 .04em; border-radius: .32em;
+  background: color-mix(in oklab, var(--c) 13%, white); color: var(--c); font-weight: inherit; line-height: 1.1; vertical-align: .04em; white-space: nowrap; }
+.t-ichip.faded { opacity: .45; }
+.t-ichip svg, .t-ichip img { width: .8em; height: .8em; }
+/* The page lives in a ruled frame; section seams get + marks on both rails. */
+.t-frame { max-width: 1128px; margin: 0 auto; border-inline: 1px solid var(--rule); position: relative; }
+.t-seam { position: relative; height: 0; border-top: 1px solid var(--rule); }
+.t-seam::before, .t-seam::after { content: '+'; position: absolute; top: -.72em; font: 300 18px/1 var(--font-ui); color: var(--faint); }
+.t-seam::before { left: -.32em; } .t-seam::after { right: -.32em; }
+/* Badge with a faint rainbow rim, and a coloured underglow for the one money button. */
+.t-badge { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 8px; font: 600 13px/1 var(--font-ui); color: #55544f;
+  background: linear-gradient(#f4f3ef,#f4f3ef) padding-box, linear-gradient(90deg,#ffb4a8,#ffe08a,#9de6b4,#9cc8ff,#d4b0ff) border-box; border: 2px solid transparent; }
+.t-glow { position: relative; isolation: isolate; }
+.t-glow::after { content: ''; position: absolute; inset: 60% 12% -40%; z-index: -1; border-radius: 50%; filter: blur(14px);
+  background: linear-gradient(90deg,#3186ff,#0ebc5f,#c79bff); opacity: .55; }
+.t-btn.ink { background: var(--ink); color: #fff; border-radius: 10px; height: 40px; font-weight: 500; }
+.t-btn.ghost { background: #fff; border-radius: 8px; height: 32px; padding: 0 12px; box-shadow: 0 0 0 1px rgba(0,0,0,.1); font-size: 14px; }
+/* Tabs: a pill track with one white raised tab. Wire with data-tabs / data-tab / data-panel. */
+.t-tabs { display: inline-flex; padding: 4px; gap: 2px; border-radius: 999px; background: #e9e8e3; }
+.t-tabs button { border: 0; background: none; font: 500 15px/1 var(--font-ui); color: #6f6e6a; padding: 11px 20px; border-radius: 999px; cursor: pointer; }
+.t-tabs button[aria-selected="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+[data-panel][hidden] { display: none !important; }
+/* Bento: warm card, bold lead phrase then grey continuation, visual below. */
+.t-bento { background: var(--card); border-radius: var(--r-card); padding: 30px 32px; overflow: hidden; position: relative; }
+.t-bento h3 { margin: 0; font: 600 22px/1.2 var(--font-ui); letter-spacing: -.03em; color: var(--ink); max-width: 22ch; }
+.t-bento h3 span { color: var(--muted); }
+[data-stream] > :not(.t-in) { opacity: 0; }
+/* measured on jiggicons.com: every line is Inter 500 15px at -0.45px, hierarchy comes from colour, not size */
+html[data-theme="jigg"] body { font-weight: 500; letter-spacing: -.03em; }
