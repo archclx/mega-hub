@@ -215,11 +215,17 @@ export function createApp ({ db, key, login = megaLogin }) {
     return { ok: true }
   })
 
-  route('POST', '/api/a/(\\d+)/link', async ({ params: [id], body }) =>
-    ({ url: await node(await storage(id), body.node).link() }))
+  route('POST', '/api/a/(\\d+)/link', async ({ params: [id], body }) => {
+    const f = node(await storage(id), body.node)
+    // megajs already knows existing links (with key) from login; skip the MEGA round-trip
+    if (!f.shareURL?.includes('#')) f.shareURL = await f.link()
+    return { url: f.shareURL }
+  })
 
   route('POST', '/api/a/(\\d+)/unlink', async ({ params: [id], body }) => {
-    await node(await storage(id), body.node).unshare()
+    const f = node(await storage(id), body.node)
+    await f.unshare()
+    delete f.shareURL // or the next copy would hand back the dead link
     return { ok: true }
   })
 
