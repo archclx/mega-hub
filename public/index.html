@@ -155,6 +155,17 @@ main.dragging .drop { display: grid }
 dialog { border: 0; border-radius: var(--r-card); padding: 0; width: min(460px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; overscroll-behavior: contain; background: var(--card); color: var(--ink); box-shadow: var(--shadow-lift) }
 dialog::backdrop { background: var(--backdrop) }
 .sheet { padding: 26px }
+td.c-name .thumb { width: 28px; height: 28px; border-radius: 7px; object-fit: cover; background: var(--tile); flex: none; margin: -4px 0 }
+dialog.viewer { width: min(1100px, calc(100vw - 32px)) }
+.viewer .sheet { padding: 18px; display: grid; gap: 14px }
+.viewer .top { margin: 0 }
+.viewer .top > div { flex: 1; min-width: 0 }
+.viewer h2 { font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.viewer .stage { display: grid; place-items: center; min-height: 260px; border-radius: 16px; background: var(--tile); overflow: hidden }
+.viewer .stage img, .viewer .stage video { display: block; max-width: 100%; max-height: calc(100dvh - 190px); object-fit: contain }
+.viewer .stage audio { width: min(520px, 90%) }
+.viewer .stage iframe { width: 100%; height: calc(100dvh - 190px); border: 0; background: #fff }
+.viewer .stage pre { margin: 0; padding: 18px; width: 100%; max-height: calc(100dvh - 190px); overflow: auto; font: 12.5px/1.55 var(--mono); white-space: pre-wrap; word-break: break-word; align-self: start }
 .sheet .top { display: flex; align-items: center; gap: 14px; margin-bottom: 18px }
 .sheet h2 { margin: 0; font: 900 22px/1.1 var(--font-display); letter-spacing: -.03em }
 .sheet .lede { margin: 4px 0 0; color: var(--muted); font-size: 13px }
@@ -705,7 +716,7 @@ function fileTable (data, inTrash) {
     onclick: () => setCursor(i),
     ondblclick: () => open(it),
     oncontextmenu: e => { e.preventDefault(); setCursor(i); menu(e.clientX, e.clientY, itemMenu(it, inTrash)) } },
-    h('td', { class: 'c-name' }, it.dir ? h('span', { style: `color:${colorOf(of(it))};display:inline-flex` }, ico('folder')) : ico('file', 'muted'),
+    h('td', { class: 'c-name' }, it.dir ? h('span', { style: `color:${colorOf(of(it))};display:inline-flex` }, ico('folder')) : thumbOf(it) || ico('file', 'muted'),
       h('span', { class: 'nm', text: it.name }),
       it.shared && h('span', { class: 'shared', title: 'Anyone with the link can open this' }, ico('link'), 'Link')),
     data.merged && h('td', { class: 'c-acct muted' }, avatar(colorOf(of(it)), of(it).label, faceOf(of(it)), 22), of(it).label),
@@ -735,6 +746,42 @@ function fileTable (data, inTrash) {
 
 // merged rows carry their account; inside an account it's the selected one
 const aid = it => it.acc ?? S.sel
+// mirrors the server's INLINE allowlist (src/app.js); anything else downloads
+const KINDS = { image: 'jpg jpeg png gif webp avif bmp', video: 'mp4 m4v webm mov', audio: 'mp3 m4a aac wav ogg opus flac', pdf: 'pdf', text: 'txt md log csv json' }
+const kindOf = it => !it.dir && Object.keys(KINDS).find(k => KINDS[k].split(' ').includes(it.name.split('.').pop().toLowerCase()))
+const inlineSrc = it => `/api/a/${aid(it)}/download?node=${encodeURIComponent(it.id)}&inline=1`
+// shortcut: thumbnails fetch the whole image through the account's proxy, so big ones keep the icon
+const thumbOf = it => kindOf(it) === 'image' && it.size <= 15e6 &&
+  h('img', { class: 'thumb', src: inlineSrc(it), alt: '', loading: 'lazy', decoding: 'async', onerror: e => e.target.replaceWith(ico('file', 'muted')) })
+
+function preview (start) {
+  const list = (S.data?.items || []).filter(kindOf)
+  let i = Math.max(0, list.indexOf(start))
+  const stage = h('div', { class: 'stage' }), title = h('h2'), lede = h('p', { class: 'lede' })
+  const show = () => {
+    const it = list[i] || start, a = S.accounts.find(x => x.id === aid(it)), src = inlineSrc(it)
+    title.textContent = it.name
+    lede.textContent = [a?.label, fmtSize(it.size), list.length > 1 && `${i + 1} of ${list.length} · ← → to browse`].filter(Boolean).join(' · ')
+    const k = kindOf(it)
+    stage.replaceChildren(k === 'image' ? h('img', { src, alt: it.name })
+      : k === 'video' ? h('video', { src, controls: true, autoplay: true, playsinline: true })
+      : k === 'audio' ? h('audio', { src, controls: true, autoplay: true })
+      : k === 'pdf' ? h('iframe', { src, title: it.name })
+      : h('pre', { text: 'Loading…' }))
+    if (k === 'text') fetch(src, { headers: { range: 'bytes=0-262143' } }).then(r => r.ok ? r.text() : Promise.reject(new Error(r.statusText)))
+      .then(t => { if (list[i] === it || start === it) stage.firstChild.textContent = it.size > 262144 ? t + '\n\n… (first 256 KB shown)' : t }, e => { stage.firstChild.textContent = `Couldn’t load: ${e.message}` })
+  }
+  const step = d => { if (list.length < 2) return; i = (i + d + list.length) % list.length; sound('tick'); show() }
+  const d = sheet(close => h('div', { class: 'sheet', onkeydown: e => { if (e.target.tagName === 'VIDEO' || e.target.tagName === 'AUDIO') return; if (e.key === 'ArrowRight') step(1); if (e.key === 'ArrowLeft') step(-1) } },
+    h('div', { class: 'top' }, h('div', {}, title, lede),
+      list.length > 1 && btn({ class: 'btn icon sm ghost', 'aria-label': 'Previous', text: '←', onclick: () => step(-1) }),
+      list.length > 1 && btn({ class: 'btn icon sm ghost', 'aria-label': 'Next', text: '→', onclick: () => step(1) }),
+      btn({ class: 'btn sm', onclick: () => download(list[i] || start) }, raw(T.icon('send', { size: 16, motion: false })), 'Download'),
+      btn({ class: 'btn sm ghost', text: 'Close', autofocus: true, onclick: close })),
+    stage))
+  d.classList.add('viewer')
+  show()
+}
 
 function setCursor (i) {
   S.cursor = i
@@ -744,6 +791,11 @@ function setCursor (i) {
 
 function open (it) {
   if (it.dir) { sound('paper'); if (it.acc) { S.sel = it.acc; S.data = null; renderSidebar() } return go(it.id) }
+  if (kindOf(it)) return preview(it)
+  download(it)
+}
+
+function download (it) {
   const link = h('a', { href: `/api/a/${aid(it)}/download?node=${encodeURIComponent(it.id)}`, download: it.name })
   document.body.append(link); link.click(); link.remove()
   toast(`Downloading “${it.name}”…`, { icon: 'send' })
@@ -754,7 +806,8 @@ const itemMenu = (it, inTrash) => inTrash ? [
   '-',
   { label: 'Delete for good…', icon: 'trash', danger: true, run: () => deleteForever(it) }
 ] : [
-  { label: it.dir ? 'Open' : 'Download', icon: it.dir ? 'mail' : 'send', run: () => open(it) },
+  { label: it.dir ? 'Open' : kindOf(it) ? 'Preview' : 'Download', icon: it.dir ? 'mail' : kindOf(it) ? 'star' : 'send', run: () => open(it) },
+  kindOf(it) && { label: 'Download', icon: 'send', run: () => download(it) },
   '-',
   { label: it.shared ? 'Copy link' : 'Create & copy link', icon: 'key', run: () => copyLink(it) },
   it.shared && { label: 'Remove link', icon: 'lock', run: () => act(() => api('POST', `/api/a/${aid(it)}/unlink`, { node: it.id }), 'Link removed. The old link no longer opens it.') },
