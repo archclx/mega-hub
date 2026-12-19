@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import http from 'node:http'
 import { encrypt, decrypt } from './crypto.js'
 import { login as megaLogin, egressIp, toItem, friendlyError } from './mega.js'
+import { avatarSvg, MOODS } from './avatar.js'
 
 const INDEX = new URL('../public/index.html', import.meta.url)
 // fixed allowlist: no path from the URL ever reaches the filesystem
@@ -15,6 +16,11 @@ const hashPassword = (pw, salt = randomBytes(16).toString('hex')) => `${salt}:${
 const checkPassword = (pw, stored) => {
   const [salt, hash] = stored.split(':')
   return timingSafeEqual(Buffer.from(hash, 'hex'), scryptSync(pw, salt, 32))
+}
+const HEX = /^#[0-9a-f]{6}$/i
+const look = body => {
+  if (body.color != null && !HEX.test(body.color)) throw new HttpError(400, 'Colour must be a hex value like #ff8a1f.')
+  if (body.seed != null && (typeof body.seed !== 'string' || body.seed.length > 64)) throw new HttpError(400, 'Avatar seed is too long.')
 }
 const cookieToken = req => /(?:^|;\s*)hub=([a-f0-9]{64})/.exec(req.headers.cookie || '')?.[1]
 
@@ -82,8 +88,8 @@ export function createApp ({ db, key, login = megaLogin }) {
     try { const u = new URL(raw); return { scheme: u.protocol.slice(0, -1), host: u.host } } catch { return { scheme: 'proxy', host: '?' } }
   }
   route('GET', '/api/accounts', () =>
-    db.prepare('select id, label, email, proxy from accounts order by id').all()
-      .map(a => ({ id: a.id, label: a.label, email: a.email, proxy: proxyLabel(a.proxy), connected: sessions.has(String(a.id)) })))
+    db.prepare('select id, label, email, proxy, color, seed from accounts order by id').all()
+      .map(a => ({ id: a.id, label: a.label, email: a.email, proxy: proxyLabel(a.proxy), color: a.color, seed: a.seed, connected: sessions.has(String(a.id)) })))
 
   // signs in before saving, so a typo never lands in the account list
   route('POST', '/api/accounts', async ({ body }) => {
@@ -91,14 +97,15 @@ export function createApp ({ db, key, login = megaLogin }) {
     const proxy = body.proxy?.trim() || null
     const label = body.label?.trim() || email?.split('@')[0]
     if (!email || !password) throw new HttpError(400, 'Enter the account’s email and password.')
+    look(body)
     if (proxy && !/^(https?|socks5h?|socks4a?):\/\/[^\s]+$/.test(proxy)) throw new HttpError(400, 'Proxy must look like socks5h://user:pass@host:1080 or http://host:8080.')
     let s
     try { s = await login({ email, password, proxy, code }) } catch (e) {
       const f = friendlyError(e, !!proxy)
       throw new HttpError(f.status, f.error, { needs2fa: f.needs2fa })
     }
-    const r = db.prepare('insert into accounts (label, email, password, proxy) values (?, ?, ?, ?)')
-      .run(label, email, encrypt(key, password), encrypt(key, proxy))
+    const r = db.prepare('insert into accounts (label, email, password, proxy, color, seed) values (?, ?, ?, ?, ?, ?)')
+      .run(label, email, encrypt(key, password), encrypt(key, proxy), body.color || null, body.seed || null)
     const id = String(r.lastInsertRowid)
     sessions.set(id, Promise.resolve(s))
     return { id: Number(id) }
@@ -107,6 +114,9 @@ export function createApp ({ db, key, login = megaLogin }) {
   route('PATCH', '/api/accounts/(\\d+)', ({ params: [id], body }) => {
     row(id)
     if (body.proxy && !/^(https?|socks5h?|socks4a?):\/\/[^\s]+$/.test(body.proxy.trim())) throw new HttpError(400, 'Proxy must look like socks5h://user:pass@host:1080 or http://host:8080.')
+    look(body)
+    if (body.color) db.prepare('update accounts set color = ? where id = ?').run(body.color, id)
+    if (body.seed) db.prepare('update accounts set seed = ? where id = ?').run(body.seed, id)
     if (body.label?.trim()) db.prepare('update accounts set label = ? where id = ?').run(body.label.trim(), id)
     if (body.password) db.prepare('update accounts set password = ? where id = ?').run(encrypt(key, body.password), id)
     // '' clears the proxy, undefined leaves it alone
@@ -213,6 +223,15 @@ export function createApp ({ db, key, login = megaLogin }) {
   route('POST', '/api/a/(\\d+)/unlink', async ({ params: [id], body }) => {
     await node(await storage(id), body.node).unshare()
     return { ok: true }
+  })
+
+  // deterministic, so the browser can cache it; behind auth because the seed is often an email
+  route('GET', '/api/avatar', ({ query, res }) => {
+    const seed = query.get('seed') || ''
+    const mood = query.get('mood') || 'smile'
+    if (seed.length > 254 || !MOODS[mood]) throw new HttpError(400, 'bad avatar request')
+    res.writeHead(200, { 'content-type': 'image/svg+xml', 'cache-control': 'private, max-age=86400', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'" })
+    res.end(avatarSvg(seed, mood))
   })
 
   // --- admin auth ---
