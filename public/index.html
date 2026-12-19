@@ -1,197 +1,220 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="keycap">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>mega-hub</title>
+<link rel="stylesheet" href="/assets/tokens.css">
+<script src="/assets/tactile.js"></script>
 <style>
-/* Tokens. Contrast checked against their surfaces (WCAG AA): see commit message. */
+/* keycap theme, tuned for an app: --muted darkened to pass AA on the grey page (5.27:1, the theme's #737373 is 4.35:1).
+   --faint is decorative only. Orange is a fill with ink on it (8.4:1), never text on white (2.36:1). */
 :root {
-  --surface: #ffffff; --sidebar: #f2f2f5; --raised: #ffffff; --hover: rgba(0,0,0,.045); --line: rgba(0,0,0,.1);
-  --text: #1d1d1f; --secondary: #6e6e73; --accent: #0066cc; --on-accent: #ffffff; --sel: #0066cc; --sel-soft: rgba(0,102,204,.12);
-  --danger: #c4161c; --ok: #1a7f37; --bar: rgba(0,0,0,.08); --shadow: 0 10px 40px rgba(0,0,0,.18), 0 0 0 .5px rgba(0,0,0,.12);
+  --muted: #666666; --danger: #d92d20; --ok: #15803d; --sel: #0a0a0a; --on-sel: #ffffff;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --radius: 8px;
+  --font-ui: -apple-system, BlinkMacSystemFont, "Inter", system-ui, "Segoe UI", sans-serif;
+  --font-display: ui-rounded, "SF Pro Rounded", "Nunito", -apple-system, system-ui, sans-serif;
+  --backdrop: rgba(10,10,10,.32);
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --surface: #1c1c1e; --sidebar: #252528; --raised: #2c2c2e; --hover: rgba(255,255,255,.06); --line: rgba(255,255,255,.1);
-    --text: #f5f5f7; --secondary: #98989f; --accent: #4da3ff; --on-accent: #ffffff; --sel: #0a72e0; --sel-soft: rgba(77,163,255,.16);
-    --danger: #ff6961; --ok: #3fd16a; --bar: rgba(255,255,255,.12); --shadow: 0 10px 40px rgba(0,0,0,.5), 0 0 0 .5px rgba(255,255,255,.14);
+    --page: #111113; --card: #1b1b1e; --tile: #26262a; --chip: #26262a; --rule: rgba(255,255,255,.08);
+    --ink: #f2f2f3; --ink-2: #d4d4d8; --muted: #a1a1aa; --faint: #71717a;
+    --danger: #ff6b5e; --ok: #4ade80; --sel: #f2f2f3; --on-sel: #0a0a0a; --backdrop: rgba(0,0,0,.55);
+    --shadow-card: 0 0 0 1px rgba(255,255,255,.05); --shadow-lift: 0 25px 50px -12px rgba(0,0,0,.7);
   }
 }
-@media (prefers-contrast: more) { :root { --line: currentColor; --secondary: var(--text) } }
+@media (prefers-contrast: more) { :root { --rule: currentColor; --muted: var(--ink) } }
 
-* { box-sizing: border-box }
 html, body, #root { height: 100% }
 [hidden] { display: none !important }
-body { margin: 0; font: 13px/1.38 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", sans-serif; background: var(--surface); color: var(--text); -webkit-font-smoothing: antialiased }
+body { font-size: 14px }
 button, input { font: inherit; color: inherit }
-svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
-:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 1px; border-radius: 6px }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 10px }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0) }
+svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round }
 
-/* buttons: 28px tall = macOS default control size */
-.btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 7px; border: 0; background: var(--hover); cursor: pointer; white-space: nowrap }
-.btn:hover { background: color-mix(in srgb, var(--text) 10%, transparent) }
-.btn.primary { background: var(--accent); color: var(--on-accent) }
-@media (prefers-color-scheme: dark) { .btn.primary { background: var(--sel) } }
-.btn.primary:hover { filter: brightness(1.08) }
-.btn.danger { color: var(--danger) }
-.btn.icon { width: 28px; padding: 0; justify-content: center; background: transparent }
-.btn.icon:hover { background: var(--hover) }
-.btn:disabled { opacity: .5; cursor: default }
+/* pills */
+.btn { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 18px; border-radius: 999px; border: 0; cursor: pointer;
+  background: var(--chip); color: var(--ink); box-shadow: var(--shadow-chip), inset 0 0 0 1px var(--rule); font-weight: 500; white-space: nowrap;
+  transition: transform var(--dur-fast) var(--ease-out), background var(--dur-fast) }
+.btn:active { transform: scale(.96) }
+.btn:hover { background: var(--tile) }
+.btn.primary { background: linear-gradient(#2a2a2a, #0f0f0f); color: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2) }
+@media (prefers-color-scheme: dark) { .btn.primary { background: linear-gradient(#ffffff, #e4e4e7); color: #0a0a0a } }
+.btn.danger { background: var(--danger); color: #fff; box-shadow: none }
+.btn.ghost { background: transparent; box-shadow: none }
+.btn.ghost:hover { background: var(--tile) }
+.btn.icon { width: 40px; padding: 0; justify-content: center }
+.btn.sm { height: 32px; padding: 0 12px; font-size: 13px }
+.btn.icon.sm { width: 32px; padding: 0 }
+.btn:disabled { opacity: .5; cursor: default; transform: none }
+.btn svg { flex: none }
 
-/* app shell */
-#app { display: grid; grid-template-columns: 260px 1fr; height: 100% }
-#app.nosidebar { grid-template-columns: 0 1fr }
-aside { background: var(--sidebar); border-right: 1px solid var(--line); overflow: auto; display: flex; flex-direction: column; min-width: 0 }
+/* shell */
+#app { display: grid; grid-template-columns: 312px 1fr; gap: 16px; height: 100%; padding: 16px }
+#app.nosidebar { grid-template-columns: 0 1fr; gap: 0 }
 #app.nosidebar aside { visibility: hidden }
-.side-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 10px 4px 16px }
-.brand { font-weight: 600; font-size: 13px }
-.section { display: flex; align-items: center; justify-content: space-between; padding: 14px 10px 4px 16px; color: var(--secondary); font-size: 11px; font-weight: 600 }
-.acct { margin: 2px 8px; border-radius: var(--radius) }
-.acct-head { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 8px 8px 8px 10px; border-radius: var(--radius); cursor: pointer; border: 0; background: none; width: 100%; text-align: left }
-.acct-head:hover { background: var(--hover) }
-.acct.sel .acct-head { background: var(--hover) }
-.acct-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-.acct-more { opacity: 0 } .acct:hover .acct-more, .acct.sel .acct-more, .acct-more:focus-visible { opacity: 1 }
-/* signature: the route each account's traffic actually takes */
-.route { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; font: 11px/1.3 var(--mono); color: var(--secondary); min-width: 0 }
+aside { display: flex; flex-direction: column; gap: 10px; min-width: 0; overflow: auto; padding: 4px }
+.side-head { display: flex; align-items: center; gap: 6px; padding: 6px 4px 10px 8px }
+.wordmark { font: 900 26px/1 var(--font-display); letter-spacing: -.035em; margin-right: auto }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px; border: 0; background: var(--chip); box-shadow: var(--shadow-chip), inset 0 0 0 1px var(--rule); font-size: 12px; font-weight: 500; cursor: pointer; color: var(--ink) }
+.chip[data-state="off"] { color: var(--muted) }
+
+/* account = a keycap in its colour; the face is its state */
+.acct { display: grid; grid-template-columns: 52px 1fr auto; gap: 4px 12px; align-items: center; padding: 12px; border-radius: 22px; background: var(--card); box-shadow: var(--shadow-card); cursor: pointer; position: relative; border: 0; text-align: left; width: 100% }
+.acct:hover { box-shadow: var(--shadow-card), inset 0 0 0 1px var(--rule) }
+.acct.sel { box-shadow: inset 0 0 0 2px var(--ink) }
+.acct .cap { grid-row: span 3; width: 52px; height: 52px; display: grid; place-items: center }
+.acct .cap svg { display: block; transition: transform var(--dur) var(--ease-spring) }
+.acct:active .cap svg { transform: translateY(2px) scale(.97) }
+.acct-name { font-weight: 700; font-size: 15px; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; align-self: end }
+.acct-more { grid-row: 1; grid-column: 3; opacity: 0 } .acct:hover .acct-more, .acct.sel .acct-more, .acct-more:focus-visible { opacity: 1 }
+.route { grid-column: 2 / 4; display: flex; align-items: center; gap: 6px; font: 11.5px/1.3 var(--mono); color: var(--muted); min-width: 0 }
 .route span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-.route b { width: 7px; height: 7px; border-radius: 50%; background: var(--secondary); flex: none }
-.route.ok b { background: var(--ok) } .route.bad { color: var(--danger) } .route.bad b { background: var(--danger) }
-.quota { grid-column: 1 / -1; font-size: 11px; color: var(--secondary) }
-.bar { height: 4px; border-radius: 2px; background: var(--bar); margin-top: 3px; overflow: hidden } .bar i { display: block; height: 100%; background: var(--secondary); border-radius: 2px }
-.bar.full i { background: var(--danger) }
-.places { padding: 0 0 4px 18px }
-.place { display: flex; align-items: center; gap: 8px; width: 100%; height: 28px; padding: 0 10px; border: 0; background: none; border-radius: 6px; cursor: pointer; text-align: left }
-.place:hover { background: var(--hover) }
-.place[aria-current="true"] { background: var(--sel-soft); color: var(--accent); font-weight: 500 }
-.side-empty { margin: 8px 16px; color: var(--secondary); font-size: 12px }
+.route.bad { color: var(--danger) }
+.meter { grid-column: 2 / 4; display: grid; gap: 4px; font-size: 11.5px; color: var(--muted) }
+.meter .track { height: 6px; border-radius: 3px; background: var(--tile); overflow: hidden }
+.meter .fill { height: 100%; border-radius: 3px }
+.add { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 22px; border: 1.5px dashed var(--rule); background: transparent; cursor: pointer; text-align: left; width: 100%; color: var(--muted); font-weight: 600 }
+.add:hover { border-color: var(--muted); color: var(--ink) }
+.add .cap { width: 52px; height: 52px; display: grid; place-items: center }
 
-main { display: flex; flex-direction: column; min-width: 0; position: relative }
-.toolbar { display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 12px; border-bottom: 1px solid var(--line); flex: none }
-.crumbs { display: flex; align-items: center; gap: 2px; min-width: 0; flex: 1; font-size: 15px; font-weight: 600 }
-.crumbs button { border: 0; background: none; padding: 2px 6px; border-radius: 6px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px; font-weight: inherit }
-.crumbs button:hover { background: var(--hover) }
-.crumbs button:not(:last-child) { color: var(--secondary); font-weight: 500 }
-.crumbs .sep { color: var(--secondary); opacity: .6 }
+main { background: var(--card); border-radius: var(--r-card); box-shadow: var(--shadow-card); display: flex; flex-direction: column; min-width: 0; position: relative; overflow: hidden }
+.head { display: flex; align-items: flex-end; gap: 10px; padding: 22px 24px 14px; flex-wrap: wrap }
+.head .titles { flex: 1; min-width: 200px }
+.crumbs { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; color: var(--muted); font-size: 13px; margin-bottom: 2px; min-height: 22px }
+.crumbs button { border: 0; background: none; padding: 1px 6px; border-radius: 999px; cursor: pointer; color: inherit }
+.crumbs button:hover { background: var(--tile); color: var(--ink) }
+.crumbs .sep { opacity: .5 }
+.title { font: 900 30px/1.05 var(--font-display); letter-spacing: -.035em; margin: 0; overflow-wrap: anywhere; display: flex; align-items: center; gap: 10px }
+.seg { display: inline-flex; padding: 4px; border-radius: 999px; background: var(--tile); gap: 2px }
+.seg button { height: 32px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; cursor: pointer; font-weight: 500; font-size: 13px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px }
+.seg button[aria-pressed="true"] { background: var(--card); color: var(--ink); box-shadow: var(--shadow-chip), 0 0 0 1px var(--rule) }
 
-.list { flex: 1; overflow: auto; outline: none }
-table { width: 100%; border-collapse: collapse; table-layout: fixed }
-thead th { position: sticky; top: 0; background: var(--surface); text-align: left; font-weight: 500; font-size: 11px; color: var(--secondary); padding: 6px 12px; border-bottom: 1px solid var(--line) }
-th.c-date, td.c-date { width: 180px } th.c-size, td.c-size { width: 96px; text-align: right } th.c-act, td.c-act { width: 44px; padding: 0 8px; text-overflow: clip }
-tbody tr { height: 30px; cursor: default }
-tbody tr:nth-child(even) { background: color-mix(in srgb, var(--text) 2.5%, transparent) }
-tbody tr:hover { background: var(--hover) }
-tbody tr[aria-selected="true"] { background: var(--sel); color: var(--on-accent) }
-tbody tr[aria-selected="true"] .muted { color: color-mix(in srgb, var(--on-accent) 80%, transparent) }
-td { padding: 0 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
-td.c-name { display: flex; align-items: center; gap: 8px; height: 30px }
-td.c-name .nm { overflow: hidden; text-overflow: ellipsis }
-td.c-name .folder { color: var(--accent) } tr[aria-selected="true"] td.c-name .folder { color: inherit }
-td.c-name input { flex: 1; height: 22px; padding: 0 6px; border: 1px solid var(--accent); border-radius: 4px; background: var(--surface); color: var(--text) }
-.muted { color: var(--secondary) }
-.shared { color: var(--secondary); display: inline-flex } tr[aria-selected="true"] .shared { color: inherit }
-td.c-act .btn.icon { opacity: 0; color: inherit } tr:hover td.c-act .btn.icon, tr[aria-selected="true"] td.c-act .btn.icon, td.c-act .btn.icon:focus-visible { opacity: 1 }
+.list { flex: 1; overflow: auto; outline: none; padding: 0 12px 16px }
+table { width: 100%; border-collapse: separate; border-spacing: 0 2px; table-layout: fixed }
+thead th { position: sticky; top: 0; z-index: 1; background: var(--card); text-align: left; font-weight: 600; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); padding: 8px 12px }
+th.c-date, td.c-date { width: 190px } th.c-size, td.c-size { width: 100px; text-align: right } th.c-act, td.c-act { width: 52px; padding: 0 8px; text-overflow: clip }
+tbody tr { height: 44px; cursor: default }
+tbody td { padding: 0 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: background var(--dur-fast) }
+tbody td:first-child { border-radius: 12px 0 0 12px } tbody td:last-child { border-radius: 0 12px 12px 0 }
+tbody tr:hover td { background: var(--tile) }
+tbody tr[aria-selected="true"] td { background: var(--sel); color: var(--on-sel) }
+tbody tr[aria-selected="true"] .muted { color: color-mix(in srgb, var(--on-sel) 75%, transparent) }
+td.c-name { display: flex; align-items: center; gap: 10px; height: 44px }
+td.c-name .nm { overflow: hidden; text-overflow: ellipsis; font-weight: 500 }
+td.c-name input { flex: 1; height: 30px; padding: 0 10px; border: 0; border-radius: 999px; background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink) }
+.muted { color: var(--muted) }
+.shared { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border-radius: 999px; background: var(--tile); color: var(--muted); font-size: 11px; font-weight: 600 }
+.shared svg.i { width: 12px; height: 12px }
+tr[aria-selected="true"] .shared { background: color-mix(in srgb, var(--on-sel) 18%, transparent); color: inherit }
+td.c-act .btn { opacity: 0; color: inherit; background: transparent; box-shadow: none } tr:hover td.c-act .btn, tr[aria-selected="true"] td.c-act .btn, td.c-act .btn:focus-visible { opacity: 1 }
 
-.empty { flex: 1; display: grid; place-content: center; justify-items: center; gap: 10px; text-align: center; color: var(--secondary); padding: 40px }
-.empty h2 { margin: 0; font-size: 17px; font-weight: 600; color: var(--text) }
-.empty p { margin: 0; max-width: 360px }
-.empty svg.i { width: 40px; height: 40px; stroke-width: 1.2; color: var(--secondary) }
-.drop { position: absolute; inset: 53px 0 0 0; border: 2px dashed var(--accent); border-radius: 10px; margin: 8px; background: var(--sel-soft); display: none; place-content: center; color: var(--accent); font-weight: 600; font-size: 15px; pointer-events: none }
+.empty { flex: 1; display: grid; place-content: center; justify-items: center; gap: 12px; text-align: center; color: var(--muted); padding: 40px }
+.empty h2 { margin: 6px 0 0; font: 900 24px/1.1 var(--font-display); letter-spacing: -.03em; color: var(--ink) }
+.empty p { margin: 0; max-width: 380px }
+.drop { position: absolute; inset: 8px; border: 2px dashed var(--ink); border-radius: calc(var(--r-card) - 8px); background: color-mix(in srgb, var(--card) 85%, transparent); display: none; place-content: center; justify-items: center; gap: 8px; font: 900 22px/1 var(--font-display); letter-spacing: -.03em; pointer-events: none; z-index: 5 }
 main.dragging .drop { display: grid }
 
-/* sheets (native dialog: focus trap + Esc for free) */
-dialog { border: 0; border-radius: 12px; padding: 0; width: min(440px, calc(100vw - 32px)); background: var(--raised); color: var(--text); box-shadow: var(--shadow) }
-dialog::backdrop { background: rgba(0,0,0,.28) }
-.sheet { padding: 20px }
-.sheet h2 { margin: 0 0 4px; font-size: 15px; font-weight: 600 }
-.sheet .lede { margin: 0 0 16px; color: var(--secondary) }
-.field { display: grid; gap: 4px; margin-bottom: 12px }
-.field label { font-weight: 500 }
-.field input[type=text], .field input[type=email], .field input[type=password], .field input:not([type]) { height: 30px; padding: 0 9px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface) }
-.field input:focus { outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent); border-color: var(--accent) }
-.field input.mono { font-family: var(--mono); font-size: 12px }
-.hint { font-size: 11px; color: var(--secondary) }
-.check { display: flex; gap: 8px; align-items: center; margin-bottom: 12px }
-.err { color: var(--danger); margin: 0 0 12px; min-height: 0 }
-.err:empty { display: none }
-.status { color: var(--secondary); margin: 0 0 12px; display: flex; gap: 8px; align-items: center }
-.status:empty { display: none }
-.actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 18px }
-.actions .left { margin-right: auto }
-.folders { max-height: 300px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 4px }
-.folders label { display: flex; align-items: center; gap: 8px; padding: 6px 10px; cursor: pointer; font-family: var(--mono); font-size: 12px }
-.folders label:hover { background: var(--hover) }
-.folders input { accent-color: var(--accent) }
+/* sheets */
+dialog { border: 0; border-radius: var(--r-card); padding: 0; width: min(460px, calc(100vw - 32px)); background: var(--card); color: var(--ink); box-shadow: var(--shadow-lift) }
+dialog::backdrop { background: var(--backdrop) }
+.sheet { padding: 26px }
+.sheet .top { display: flex; align-items: center; gap: 14px; margin-bottom: 18px }
+.sheet h2 { margin: 0; font: 900 22px/1.1 var(--font-display); letter-spacing: -.03em }
+.sheet .lede { margin: 4px 0 0; color: var(--muted); font-size: 13px }
+.field { display: grid; gap: 6px; margin-bottom: 14px }
+.field label { font-weight: 600; font-size: 13px }
+.field input:not([type=radio]):not([type=checkbox]) { height: 42px; padding: 0 14px; border-radius: 12px; border: 0; background: var(--tile); color: var(--ink); box-shadow: inset 0 0 0 1px var(--rule) }
+.field input:focus { outline: none; box-shadow: inset 0 0 0 2px var(--ink) }
+.field input.mono { font-family: var(--mono); font-size: 13px }
+.hint { font-size: 12px; color: var(--muted) }
+.check { display: flex; gap: 8px; align-items: center; margin: -4px 0 14px; font-size: 13px }
+.err { color: var(--danger); margin: 0 0 12px; font-size: 13px; font-weight: 500 } .err:empty { display: none }
+.status { color: var(--muted); margin: 0 0 12px; display: flex; gap: 8px; align-items: center; font-size: 13px } .status:empty { display: none }
+.actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px }
+.swatches { display: flex; gap: 8px; flex-wrap: wrap }
+.swatches label { width: 30px; height: 30px; border-radius: 50%; cursor: pointer; position: relative; box-shadow: inset 0 -3px 0 rgba(0,0,0,.18) }
+.swatches input { position: absolute; opacity: 0; inset: 0; cursor: pointer; margin: 0 }
+.swatches label:has(input:checked) { outline: 2px solid var(--ink); outline-offset: 2px }
+.swatches label:has(input:focus-visible) { outline: 2px dashed var(--ink); outline-offset: 2px }
+.folders { max-height: 300px; overflow: auto; border-radius: 14px; background: var(--tile); padding: 4px; margin-bottom: 4px }
+.folders label { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 10px; cursor: pointer; font-size: 13px }
+.folders label:hover { background: var(--card) }
+.folders label:has(input:checked) { background: var(--sel); color: var(--on-sel) }
+.folders input { accent-color: currentColor }
 
 /* menus */
-.menu { position: fixed; z-index: 30; min-width: 200px; padding: 5px; border-radius: 9px; background: var(--raised); box-shadow: var(--shadow) }
-.menu button { display: flex; align-items: center; gap: 8px; width: 100%; height: 26px; padding: 0 10px; border: 0; background: none; border-radius: 5px; cursor: pointer; text-align: left }
-.menu button:hover, .menu button:focus-visible { background: var(--sel); color: var(--on-accent); outline: none }
-.menu button.danger { color: var(--danger) } .menu button.danger:hover, .menu button.danger:focus-visible { color: var(--on-accent); background: var(--danger) }
-.menu hr { border: 0; border-top: 1px solid var(--line); margin: 5px 4px }
+.menu { position: fixed; z-index: 30; min-width: 210px; padding: 6px; border-radius: 16px; background: var(--card); box-shadow: var(--shadow-lift), 0 0 0 1px var(--rule) }
+.menu button { display: flex; align-items: center; gap: 10px; width: 100%; height: 34px; padding: 0 12px; border: 0; background: none; border-radius: 10px; cursor: pointer; text-align: left; font-size: 13px; font-weight: 500 }
+.menu button:hover, .menu button:focus-visible { background: var(--tile); outline: none }
+.menu button.danger { color: var(--danger) }
+.menu hr { border: 0; border-top: 1px solid var(--rule); margin: 5px 6px }
 
-/* toasts: the only floating layer, so the only translucency */
-#toasts { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); display: grid; gap: 8px; z-index: 40; width: min(460px, calc(100vw - 32px)) }
-.toast { display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 14px; border-radius: 10px; background: color-mix(in srgb, var(--raised) 86%, transparent); backdrop-filter: blur(20px) saturate(1.6); box-shadow: var(--shadow) }
-.toast .msg { flex: 1; min-width: 0; overflow-wrap: anywhere }
-.toast.bad .msg { color: var(--danger) }
-.toast progress { width: 100%; height: 4px; accent-color: var(--accent); display: block; margin-top: 6px }
-.toast .btn { height: 24px; padding: 0 10px }
-@media (prefers-reduced-transparency: reduce) { .toast { background: var(--raised); backdrop-filter: none } }
+/* toasts: ink pills */
+#toasts { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); display: grid; gap: 8px; z-index: 40; width: min(480px, calc(100vw - 32px)) }
+.toast { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 8px 8px 18px; border-radius: 999px; background: #0f0f0f; color: #fff; box-shadow: var(--shadow-lift); animation: rise var(--dur) var(--ease-spring) }
+@media (prefers-color-scheme: dark) { .toast { background: #f2f2f3; color: #0a0a0a } }
+.toast.has-bar { border-radius: 20px }
+.toast .msg { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 500; padding: 6px 0 }
+.toast.bad .msg::before { content: '●'; color: var(--danger); margin-right: 8px }
+.toast .bar { height: 4px; border-radius: 2px; background: rgba(127,127,127,.35); margin-top: 8px; overflow: hidden } .toast .bar i { display: block; height: 100%; width: 0; background: currentColor; border-radius: 2px; transition: width 120ms linear }
+.toast .btn { height: 32px; background: rgba(127,127,127,.25); color: inherit; box-shadow: none }
+.toast svg { flex: none }
+@keyframes rise { from { transform: translateY(12px); opacity: 0 } }
 
-/* auth screens */
-.gate { display: grid; place-items: center; height: 100%; background: var(--sidebar) }
-.gate form { width: min(340px, calc(100vw - 32px)); background: var(--raised); border-radius: 14px; padding: 28px 24px; box-shadow: var(--shadow); text-align: center }
-.gate h1 { font-size: 20px; margin: 12px 0 6px }
-.gate p { color: var(--secondary); margin: 0 0 20px }
+/* gate */
+.gate { display: grid; place-items: center; height: 100%; padding: 16px }
+.gate form { width: min(380px, 100%); background: var(--card); border-radius: var(--r-card); padding: 32px 28px; box-shadow: var(--shadow-card); text-align: center }
+.gate .cap { display: grid; place-items: center; margin: 0 auto 6px }
+.gate h1 { font: 900 32px/1 var(--font-display); letter-spacing: -.035em; margin: 10px 0 8px }
+.gate p { color: var(--muted); margin: 0 0 22px }
 .gate .field { text-align: left }
-.gate .btn { width: 100%; justify-content: center; height: 32px }
-.mark { width: 48px; height: 48px; margin: 0 auto; border-radius: 12px; background: var(--accent); color: #fff; display: grid; place-items: center }
-.mark svg.i { width: 26px; height: 26px }
-.spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent); animation: spin .8s linear infinite; flex: none }
+.gate .btn { width: 100%; justify-content: center; height: 46px; margin-top: 4px }
+.spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--rule); border-top-color: var(--ink); animation: spin .8s linear infinite; flex: none }
 @keyframes spin { to { transform: rotate(360deg) } }
 
-@media (prefers-reduced-motion: reduce) { * { animation-duration: 0s !important; transition: none !important } .spin { animation: none; border-top-color: var(--line); border-right-color: var(--accent) } }
-@media (max-width: 720px) {
-  #app, #app.nosidebar { grid-template-columns: 1fr }
-  aside { position: fixed; inset: 0 auto 0 0; width: 280px; z-index: 20; box-shadow: var(--shadow) }
+@media (prefers-reduced-motion: reduce) { * { animation-duration: 0s !important; transition: none !important } .spin { animation: none; border-right-color: var(--ink) } }
+@media (max-width: 760px) {
+  #app, #app.nosidebar { grid-template-columns: 1fr; padding: 8px }
+  aside { position: fixed; inset: 0 auto 0 0; width: 300px; z-index: 20; background: var(--page); padding: 12px; box-shadow: var(--shadow-lift) }
   #app:not(.sidebar-open) aside { display: none }
   th.c-date, td.c-date { display: none }
+  .head { padding: 16px 16px 10px }
+  .title { font-size: 24px }
 }
 </style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="i-folder" viewBox="0 0 16 16"><path d="M1.75 4.25a1.5 1.5 0 0 1 1.5-1.5h2.8l1.5 1.6h5.2a1.5 1.5 0 0 1 1.5 1.5v6.4a1.5 1.5 0 0 1-1.5 1.5H3.25a1.5 1.5 0 0 1-1.5-1.5z"/></symbol>
-  <symbol id="i-file" viewBox="0 0 16 16"><path d="M4 1.75h5l3.25 3.25v8a1.25 1.25 0 0 1-1.25 1.25H4A1.25 1.25 0 0 1 2.75 13V3A1.25 1.25 0 0 1 4 1.75z"/><path d="M9 1.75V5h3.25"/></symbol>
-  <symbol id="i-drive" viewBox="0 0 16 16"><path d="M2 9.5 4 3.5h8l2 6M2 9.5v3h12v-3zM11.5 11h.01"/></symbol>
-  <symbol id="i-bin" viewBox="0 0 16 16"><path d="M2.5 4h11M6 4V2.5h4V4M3.75 4l.75 9.5h7l.75-9.5M6.5 6.5v4.5M9.5 6.5v4.5"/></symbol>
-  <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
-  <symbol id="i-upload" viewBox="0 0 16 16"><path d="M8 11V2.5M4.5 6 8 2.5 11.5 6M2.5 10.5v2.25c0 .7.55 1.25 1.25 1.25h8.5c.7 0 1.25-.55 1.25-1.25V10.5"/></symbol>
-  <symbol id="i-newfolder" viewBox="0 0 16 16"><path d="M1.75 4.25a1.5 1.5 0 0 1 1.5-1.5h2.8l1.5 1.6h5.2a1.5 1.5 0 0 1 1.5 1.5v6.4a1.5 1.5 0 0 1-1.5 1.5H3.25a1.5 1.5 0 0 1-1.5-1.5zM8 7.25v4M6 9.25h4"/></symbol>
-  <symbol id="i-more" viewBox="0 0 16 16"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" stroke-width="2.4"/></symbol>
-  <symbol id="i-link" viewBox="0 0 16 16"><path d="M6.75 9.25a2.75 2.75 0 0 0 3.9 0l2.1-2.1a2.75 2.75 0 0 0-3.9-3.9l-.6.6M9.25 6.75a2.75 2.75 0 0 0-3.9 0l-2.1 2.1a2.75 2.75 0 0 0 3.9 3.9l.6-.6"/></symbol>
-  <symbol id="i-sidebar" viewBox="0 0 16 16"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2"/><path d="M6 2.75v10.5"/></symbol>
-  <symbol id="i-gear" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.25"/><path d="M8 1.75v1.5M8 12.75v1.5M14.25 8h-1.5M3.25 8h-1.5M12.4 3.6l-1.06 1.06M4.66 11.34 3.6 12.4M12.4 12.4l-1.06-1.06M4.66 4.66 3.6 3.6"/></symbol>
-  <symbol id="i-stack" viewBox="0 0 16 16"><path d="M8 1.75 14.25 5 8 8.25 1.75 5zM1.75 8 8 11.25 14.25 8M1.75 11 8 14.25 14.25 11"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 18 18"><path d="M2 5a1.6 1.6 0 0 1 1.6-1.6h3.1l1.7 1.8h6A1.6 1.6 0 0 1 16 6.8v6.6A1.6 1.6 0 0 1 14.4 15H3.6A1.6 1.6 0 0 1 2 13.4z"/></symbol>
+  <symbol id="i-file" viewBox="0 0 18 18"><path d="M4.6 2h5.6L14 5.8v8.6A1.6 1.6 0 0 1 12.4 16H4.6A1.6 1.6 0 0 1 3 14.4V3.6A1.6 1.6 0 0 1 4.6 2z"/><path d="M10 2v4h4"/></symbol>
+  <symbol id="i-drive" viewBox="0 0 18 18"><path d="M2.5 10.5 4.6 4h8.8l2.1 6.5M2.5 10.5V14h13v-3.5zM12.5 12.2h.01"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 18 18"><path d="M9 3.5v11M3.5 9h11"/></symbol>
+  <symbol id="i-newfolder" viewBox="0 0 18 18"><path d="M2 5a1.6 1.6 0 0 1 1.6-1.6h3.1l1.7 1.8h6A1.6 1.6 0 0 1 16 6.8v6.6A1.6 1.6 0 0 1 14.4 15H3.6A1.6 1.6 0 0 1 2 13.4zM9 7.8v4.4M6.8 10h4.4"/></symbol>
+  <symbol id="i-more" viewBox="0 0 18 18"><path d="M4 9h.01M9 9h.01M14 9h.01" stroke-width="2.6"/></symbol>
+  <symbol id="i-link" viewBox="0 0 18 18"><path d="M7.6 10.4a3 3 0 0 0 4.3 0l2.3-2.3a3 3 0 0 0-4.3-4.3l-.6.6M10.4 7.6a3 3 0 0 0-4.3 0l-2.3 2.3a3 3 0 0 0 4.3 4.3l.6-.6"/></symbol>
+  <symbol id="i-sidebar" viewBox="0 0 18 18"><rect x="2" y="3" width="14" height="12" rx="3"/><path d="M7 3v12"/></symbol>
 </svg>
 <div id="root"></div>
 <div id="toasts" role="status" aria-live="polite"></div>
 
 <script>
 'use strict'
+const T = window.Tactile
 const ico = (name, cls = '') => {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
   s.setAttribute('class', `i ${cls}`); s.setAttribute('aria-hidden', 'true')
   const u = document.createElementNS('http://www.w3.org/2000/svg', 'use'); u.setAttribute('href', `#i-${name}`)
   s.append(u); return s
 }
-// h('button', { class: 'btn', onclick, 'aria-label': 'x', text: 'Hi' }, ...children). Text always goes through textContent.
+// engine-built SVG (rigged icons, keycaps). Only engine output goes through innerHTML; user text never does.
+const raw = (html, cls) => { const e = document.createElement('span'); if (cls) e.className = cls; e.style.display = 'inline-flex'; e.innerHTML = html; return e }
+const tIcon = (name, size = 18, o = {}) => raw(T.icon(name, { size, ...o }))
+const cap = (color, face, size = 52, legend) => raw(T.keycap({ color, face, size, legend }), 'cap')
+
 function h (tag, attrs = {}, ...kids) {
   const e = document.createElement(tag)
   for (const [k, v] of Object.entries(attrs)) {
@@ -204,8 +227,14 @@ function h (tag, attrs = {}, ...kids) {
   e.append(...kids.flat().filter(k => k != null && k !== false))
   return e
 }
+const btn = (attrs, ...kids) => h('button', { type: 'button', 'data-ui-sound': 'press', ...attrs }, ...kids)
 const fmtSize = n => { const u = ['bytes', 'KB', 'MB', 'GB', 'TB']; let i = 0; while (n >= 1000 && i < 4) { n /= 1000; i++ } return i ? `${n.toFixed(n < 10 ? 1 : 0)} ${u[i]}` : `${n} bytes` }
 const fmtDate = s => s ? new Date(s * 1000).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '—'
+const sound = (name, el) => T.ui(name, el || document.body)
+
+// account colours: one keycap ramp each. shortcut: stored per browser in localStorage, move to the db if the hub ever has several users.
+const PALETTE = [['Tangerine', '#ff8a1f'], ['Tidal', '#0ea5e9'], ['Rosin', '#e11d48'], ['Sprig', '#84cc16'], ['Grape', '#8b5cf6'], ['Lagoon', '#14b8a6'], ['Amber', '#f59e0b'], ['Slate', '#64748b']]
+const colorOf = a => localStorage.getItem(`hub.color.${a.id}`) || PALETTE[(a.id - 1) % PALETTE.length][1]
 
 async function api (method, path, body) {
   const r = await fetch(path, { method, headers: method === 'GET' ? {} : { 'content-type': 'application/json' }, body: method === 'GET' ? undefined : JSON.stringify(body || {}) })
@@ -216,33 +245,38 @@ async function api (method, path, body) {
 }
 
 // ---------- toasts ----------
-function toast (text, { bad, action, progress, sticky } = {}) {
-  const msg = h('div', { class: 'msg', text })
-  const bar = progress ? h('progress', { max: 1, value: 0 }) : null
-  const t = h('div', { class: 'toast' + (bad ? ' bad' : '') }, h('div', { class: 'msg' }, msg, bar), action && h('button', { class: 'btn', text: action.label, onclick: () => { action.run(); t.remove() } }))
+function toast (text, { bad, action, progress, sticky, icon } = {}) {
+  const msg = h('span', { text })
+  const bar = progress ? h('div', { class: 'bar' }, h('i')) : null
+  const lead = icon ? tIcon(icon, 18, { motion: false }) : null
+  const t = h('div', { class: 'toast' + (bad ? ' bad' : '') + (bar ? ' has-bar' : '') }, lead, h('div', { class: 'msg' }, msg, bar),
+    action && btn({ class: 'btn sm', text: action.label, onclick: () => { action.run(); t.remove() } }))
   document.getElementById('toasts').append(t)
+  if (lead) T.play(lead.querySelector('svg'), icon)
+  if (bad) sound('error', t)
   const kill = () => t.remove()
   if (!sticky) setTimeout(kill, bad ? 8000 : action ? 7000 : 3500)
-  return { set: s => { msg.textContent = s }, progress: v => { if (bar) bar.value = v }, close: kill, el: t }
+  return { set: s => { msg.textContent = s }, progress: v => { if (bar) bar.firstChild.style.width = `${(v * 100).toFixed(1)}%` }, close: kill }
 }
 
 // ---------- dialogs ----------
 function sheet (build, onCancel) {
   const d = h('dialog')
   document.body.append(d)
-  const close = () => { d.close(); d.remove() }
+  const close = () => { sound('close', d); d.close(); d.remove() }
   d.append(build(close))
-  d.addEventListener('cancel', () => { onCancel?.(); setTimeout(() => d.remove()) })
-  d.showModal()
+  d.addEventListener('cancel', () => { sound('close', d); onCancel?.(); setTimeout(() => d.remove()) })
+  d.showModal(); sound('open', d)
+  T.bind(d)
   d.querySelector('[autofocus]')?.focus()
   return d
 }
 function confirmSheet ({ title, text, confirm, danger }) {
-  return new Promise(resolve => sheet(close => h('form', { class: 'sheet', method: 'dialog', onsubmit: e => { e.preventDefault(); close(); resolve(true) } },
-    h('h2', { text: title }), h('p', { class: 'lede', text }),
+  return new Promise(resolve => sheet(close => h('form', { class: 'sheet', onsubmit: e => { e.preventDefault(); close(); resolve(true) } },
+    h('h2', { text: title }), h('p', { class: 'lede', text, style: 'margin-bottom:4px' }),
     h('div', { class: 'actions' },
-      h('button', { type: 'button', class: 'btn', text: 'Cancel', onclick: () => { close(); resolve(false) } }),
-      h('button', { class: 'btn primary', style: danger ? 'background:var(--danger)' : null, text: confirm, autofocus: true }))), () => resolve(false)))
+      btn({ class: 'btn ghost', text: 'Cancel', onclick: () => { close(); resolve(false) } }),
+      h('button', { class: danger ? 'btn danger' : 'btn primary', text: confirm, autofocus: true, 'data-ui-sound': 'press' }))), () => resolve(false)))
 }
 
 // ---------- menus ----------
@@ -250,12 +284,12 @@ let openMenu = null
 function menu (x, y, items) {
   openMenu?.remove()
   const m = h('div', { class: 'menu', role: 'menu' }, items.filter(Boolean).map(it => it === '-' ? h('hr') :
-    h('button', { role: 'menuitem', class: it.danger ? 'danger' : null, onclick: () => { m.remove(); openMenu = null; it.run() } }, it.label)))
+    h('button', { role: 'menuitem', class: it.danger ? 'danger' : null, 'data-hover-sound': true, onclick: () => { m.remove(); openMenu = null; it.run() } }, it.icon ? tIcon(it.icon, 16, { motion: false }) : null, it.label)))
   document.body.append(m)
   const r = m.getBoundingClientRect()
   m.style.left = Math.min(x, innerWidth - r.width - 8) + 'px'
   m.style.top = Math.min(y, innerHeight - r.height - 8) + 'px'
-  openMenu = m
+  openMenu = m; sound('pop', m)
   m.querySelector('button')?.focus()
   m.addEventListener('keydown', e => {
     const bs = [...m.querySelectorAll('button')], i = bs.indexOf(document.activeElement)
@@ -265,7 +299,7 @@ function menu (x, y, items) {
   })
 }
 addEventListener('mousedown', e => { if (openMenu && !openMenu.contains(e.target)) { openMenu.remove(); openMenu = null } })
-const menuAt = (btn, items) => { const r = btn.getBoundingClientRect(); menu(r.left, r.bottom + 4, items) }
+const menuAt = (el, items) => { const r = el.getBoundingClientRect(); menu(r.left, r.bottom + 6, items) }
 
 // ---------- auth gate ----------
 function gate (mode) {
@@ -273,27 +307,39 @@ function gate (mode) {
   const pw = h('input', { type: 'password', id: 'pw', autocomplete: setup ? 'new-password' : 'current-password', required: true, autofocus: true, minlength: setup ? 8 : null })
   const pw2 = setup ? h('input', { type: 'password', id: 'pw2', autocomplete: 'new-password', required: true }) : null
   const err = h('p', { class: 'err', role: 'alert' })
-  const btn = h('button', { class: 'btn primary', text: setup ? 'Create Password' : 'Sign In' })
+  const go = h('button', { class: 'btn primary', text: setup ? 'Create password' : 'Sign in', 'data-ui-sound': 'press' })
+  const mascot = cap('orange', setup ? 'wow' : 'sleep', 88)
   document.getElementById('root').replaceChildren(h('div', { class: 'gate' },
     h('form', { onsubmit: async e => {
       e.preventDefault(); err.textContent = ''
-      if (setup && pw.value !== pw2.value) { err.textContent = 'The passwords don’t match.'; return pw2.focus() }
-      btn.disabled = true
-      try { await api('POST', setup ? '/api/setup' : '/api/login', { password: pw.value }); boot() }
-      catch (x) { err.textContent = x.message; btn.disabled = false; pw.select() }
+      if (setup && pw.value !== pw2.value) { err.textContent = 'The passwords don’t match.'; sound('error', go); return pw2.focus() }
+      go.disabled = true
+      try { await api('POST', setup ? '/api/setup' : '/api/login', { password: pw.value }); sound('success', go); boot() }
+      catch (x) { err.textContent = x.message; sound('error', go); go.disabled = false; pw.select(); mascot.innerHTML = T.keycap({ color: 'orange', face: 'dead', size: 88 }) }
     } },
-      h('div', { class: 'mark' }, ico('stack')),
-      h('h1', { text: setup ? 'Set Up mega-hub' : 'mega-hub' }),
-      h('p', { text: setup ? 'Choose a password for this hub. Every MEGA account you add sits behind it.' : 'Enter your hub password.' }),
-      h('div', { class: 'field' }, h('label', { for: 'pw', text: setup ? 'Password' : 'Password' }), pw, setup && h('span', { class: 'hint', text: 'At least 8 characters.' })),
-      setup && h('div', { class: 'field' }, h('label', { for: 'pw2', text: 'Confirm Password' }), pw2),
-      err, btn)))
+      mascot,
+      h('h1', { text: setup ? 'Set up mega-hub' : 'mega-hub' }),
+      h('p', { text: setup ? 'Pick a password for this hub. Every MEGA account you add sits behind it.' : 'Enter your hub password.' }),
+      h('div', { class: 'field' }, h('label', { for: 'pw', text: 'Password' }), pw, setup && h('span', { class: 'hint', text: 'At least 8 characters.' })),
+      setup && h('div', { class: 'field' }, h('label', { for: 'pw2', text: 'Confirm password' }), pw2),
+      err, go)))
+  pw.oninput = () => { mascot.innerHTML = T.keycap({ color: 'orange', face: pw.value ? 'focus' : (setup ? 'wow' : 'sleep'), size: 88 }) }
   pw.focus()
 }
 
 // ---------- state ----------
-const S = { accounts: [], sel: null, folder: null, data: null, cursor: -1, routes: {}, quotas: {}, need2fa: {}, connecting: {}, autoTried: {}, sidebar: true }
+const S = { accounts: [], sel: null, folder: null, data: null, cursor: -1, routes: {}, quotas: {}, need2fa: {}, connecting: {}, autoTried: {}, failed: {}, wink: {}, sidebar: true }
 const acct = () => S.accounts.find(a => a.id === S.sel)
+
+// the face says what the account is doing
+function faceOf (a) {
+  if (S.wink[a.id]) return 'wink'
+  if (S.connecting[a.id] || S.routes[a.id]?.state === 'checking') return 'focus'
+  if (S.failed[a.id] || S.routes[a.id]?.state === 'bad') return 'dead'
+  if (S.need2fa[a.id]) return 'meh'
+  return a.connected ? 'smile' : 'sleep'
+}
+const FACE_TEXT = { smile: 'connected', wink: 'upload finished', focus: 'working', dead: 'can’t reach MEGA', meh: 'needs a two-factor code', sleep: 'not connected' }
 
 async function boot () {
   const st = await api('GET', '/api/state')
@@ -310,9 +356,7 @@ async function loadAccounts () {
   renderSidebar()
   for (const a of S.accounts) if (a.connected) { refreshQuota(a.id); if (!S.routes[a.id]) checkRoute(a.id) }
 }
-async function refreshQuota (id) {
-  try { S.quotas[id] = await api('GET', `/api/a/${id}/quota`); renderSidebar() } catch {}
-}
+async function refreshQuota (id) { try { S.quotas[id] = await api('GET', `/api/a/${id}/quota`); renderSidebar() } catch {} }
 async function checkRoute (id) {
   S.routes[id] = { state: 'checking' }; renderSidebar()
   try { S.routes[id] = { state: 'ok', ip: (await api('GET', `/api/accounts/${id}/egress`)).ip } }
@@ -324,179 +368,189 @@ async function checkRoute (id) {
 function shell () {
   document.getElementById('root').replaceChildren(h('div', { id: 'app' },
     h('aside', { 'aria-label': 'Accounts' }),
-    h('main', { onpointerdown: e => { if (document.getElementById('app').classList.contains('sidebar-open') && !e.target.closest('.toolbar > .btn.icon')) closeOverlay() } })))
+    h('main', { onpointerdown: e => { if (document.getElementById('app').classList.contains('sidebar-open') && !e.target.closest('.sidebar-toggle')) closeOverlay() } })))
 }
 
 function renderSidebar () {
   const aside = document.querySelector('aside'); if (!aside) return
-  const app = document.getElementById('app')
-  app.classList.toggle('nosidebar', !S.sidebar)
-  const gear = h('button', { class: 'btn icon', 'aria-label': 'Hub settings', title: 'Hub settings', onclick: e => menuAt(e.currentTarget, [
-    { label: 'Change Password…', run: changePassword },
+  document.getElementById('app').classList.toggle('nosidebar', !S.sidebar)
+  const mute = h('button', { class: 'chip', 'data-mute-toggle': true, type: 'button' })
+  T.muteButton(mute)
+  const gear = h('button', { class: 'btn icon sm ghost', type: 'button', 'aria-label': 'Hub settings', title: 'Hub settings', onclick: e => menuAt(e.currentTarget, [
+    { label: 'Change password…', icon: 'lock', run: changePassword },
     '-',
-    { label: 'Sign Out', run: async () => { await api('POST', '/api/logout'); gate('login') } }
-  ]) }, ico('gear'))
+    { label: 'Sign out', icon: 'key', run: async () => { await api('POST', '/api/logout'); gate('login') } }
+  ]) }, tIcon('gear', 18))
   aside.replaceChildren(
-    h('div', { class: 'side-head' }, h('span', { class: 'brand', text: 'mega-hub' }), gear),
-    h('div', { class: 'section' }, h('span', { text: `Accounts${S.accounts.length ? ` (${S.accounts.length})` : ''}` }),
-      h('button', { class: 'btn icon', 'aria-label': 'Add Account', title: 'Add Account', onclick: addAccount }, ico('plus'))),
-    ...(S.accounts.length ? S.accounts.map(acctRow) : [h('p', { class: 'side-empty', text: 'No accounts yet.' })]))
+    h('div', { class: 'side-head' }, h('span', { class: 'wordmark', text: 'mega-hub' }), mute, gear),
+    ...S.accounts.map(acctCard),
+    h('button', { class: 'add', type: 'button', 'data-ui-sound': 'press', onclick: addAccount }, cap('grey', 'none', 52, 'new'), S.accounts.length ? 'Add account' : 'Add your first account'))
 }
 
-function routeLine (a) {
+function routeText (a) {
   const via = a.proxy ? `via ${a.proxy.scheme}` : 'direct'
   const r = S.routes[a.id]
-  if (!r) return h('div', { class: 'route', title: a.proxy ? `${a.proxy.scheme}://${a.proxy.host}` : 'No proxy: MEGA sees this machine’s IP' }, h('b'), h('span', { text: via }))
-  if (r.state === 'checking') return h('div', { class: 'route' }, h('b'), h('span', { text: `${via} · checking…` }))
-  if (r.state === 'bad') return h('div', { class: 'route bad', title: r.error }, h('b'), h('span', { text: `${via} · unreachable` }))
-  return h('div', { class: 'route ok', title: a.proxy ? `${a.proxy.scheme}://${a.proxy.host} → MEGA sees ${r.ip}` : `MEGA sees ${r.ip}` }, h('b'), h('span', { text: `${via} · ${r.ip}` }))
+  if (!r) return [via, a.proxy ? `${a.proxy.scheme}://${a.proxy.host}` : 'No proxy: MEGA sees this machine’s IP', '']
+  if (r.state === 'checking') return [`${via} · checking…`, '', '']
+  if (r.state === 'bad') return [`${via} · unreachable`, r.error, 'bad']
+  return [`${via} · ${r.ip}`, a.proxy ? `${a.proxy.scheme}://${a.proxy.host} → MEGA sees ${r.ip}` : `MEGA sees ${r.ip}`, '']
 }
 
-function acctRow (a) {
-  const q = S.quotas[a.id]
-  const sel = a.id === S.sel
-  const inTrash = sel && S.data && S.data.path[0]?.id === S.data.trash
-  const more = h('button', { class: 'btn icon acct-more', 'aria-label': `${a.label} options`, onclick: e => { e.stopPropagation(); menuAt(e.currentTarget, acctMenu(a)) } }, ico('more'))
-  return h('div', { class: 'acct' + (sel ? ' sel' : ''), oncontextmenu: e => { e.preventDefault(); menu(e.clientX, e.clientY, acctMenu(a)) } },
-    h('div', { class: 'acct-head', role: 'button', tabindex: 0, 'aria-pressed': sel ? 'true' : 'false', onclick: () => select(a.id), onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(a.id) } } },
-      h('span', { class: 'acct-name', text: a.label }), more,
-      routeLine(a),
-      q && h('div', { class: 'quota' },
-        h('span', { text: `${fmtSize(q.used)} of ${fmtSize(q.total)}` }),
-        h('div', { class: 'bar' + (q.used / q.total > .9 ? ' full' : ''), role: 'progressbar', 'aria-label': `${a.label} storage`, 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(q.used / q.total * 100) },
-          h('i', { style: `width:${Math.min(100, q.used / q.total * 100).toFixed(1)}%` })))),
-    sel && a.connected && h('div', { class: 'places' },
-      h('button', { class: 'place', 'aria-current': String(!inTrash), onclick: () => go(null) }, ico('drive'), 'Cloud Drive'),
-      h('button', { class: 'place', 'aria-current': String(!!inTrash), onclick: () => go(S.data?.trash) }, ico('bin'), 'Rubbish Bin')))
+function acctCard (a) {
+  const q = S.quotas[a.id], color = colorOf(a), face = faceOf(a)
+  const [rt, rtitle, rcls] = routeText(a)
+  const pct = q ? Math.min(100, q.used / q.total * 100) : 0
+  const more = h('button', { class: 'btn icon sm ghost acct-more', type: 'button', 'aria-label': `${a.label} options`, onclick: e => { e.stopPropagation(); menuAt(e.currentTarget, acctMenu(a)) } }, ico('more'))
+  const card = h('div', { class: 'acct' + (a.id === S.sel ? ' sel' : ''), role: 'button', tabindex: 0, 'aria-pressed': String(a.id === S.sel), 'aria-label': `${a.label}, ${FACE_TEXT[face]}`,
+    onclick: () => { sound('tick', card); select(a.id) },
+    onkeydown: e => { if (e.target === card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); sound('tick', card); select(a.id) } },
+    oncontextmenu: e => { e.preventDefault(); menu(e.clientX, e.clientY, acctMenu(a)) } },
+    cap(color, face, 52),
+    h('span', { class: 'acct-name', text: a.label }), more,
+    h('div', { class: 'route ' + rcls, title: rtitle }, h('span', { text: rt })),
+    h('div', { class: 'meter' },
+      q ? h('div', { class: 'track', role: 'progressbar', 'aria-label': `${a.label} storage`, 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(pct) },
+        h('div', { class: 'fill', style: `width:${pct.toFixed(1)}%;background:${pct > 90 ? 'var(--danger)' : color}` })) : null,
+      h('span', { text: q ? `${fmtSize(q.used)} of ${fmtSize(q.total)}` : FACE_TEXT[face] })))
+  return card
 }
 
 const acctMenu = a => [
-  { label: 'Edit Account…', run: () => editAccount(a) },
-  { label: 'Check Route', run: () => checkRoute(a.id) },
-  a.connected ? { label: 'Disconnect', run: async () => { await api('POST', `/api/accounts/${a.id}/disconnect`); delete S.quotas[a.id]; await loadAccounts(); if (a.id === S.sel) { S.data = null; renderMain() } } } : null,
+  { label: 'Edit account…', icon: 'gear', run: () => editAccount(a) },
+  { label: 'Check route', icon: 'send', run: () => checkRoute(a.id) },
+  a.connected ? { label: 'Disconnect', icon: 'lock', run: async () => { await api('POST', `/api/accounts/${a.id}/disconnect`); delete S.quotas[a.id]; S.autoTried[a.id] = true; await loadAccounts(); if (a.id === S.sel) { S.data = null; renderMain() } } } : null,
   '-',
-  { label: 'Remove from Hub…', danger: true, run: () => removeAccount(a) }
+  { label: 'Remove from hub…', icon: 'trash', danger: true, run: () => removeAccount(a) }
 ]
 
-function select (id) {
-  S.sel = id; S.folder = null; S.data = null; S.cursor = -1
-  closeOverlay()
-  renderSidebar(); renderMain()
-}
 const closeOverlay = () => document.getElementById('app')?.classList.remove('sidebar-open')
+function select (id) { S.sel = id; S.folder = null; S.data = null; S.cursor = -1; closeOverlay(); renderSidebar(); renderMain() }
 function go (folder) { S.folder = folder; S.cursor = -1; closeOverlay(); renderMain() }
 
 // ---------- main pane ----------
-function toolbar (crumbs, actions = []) {
-  return h('div', { class: 'toolbar' },
-    h('button', { class: 'btn icon', 'aria-label': 'Toggle sidebar', title: 'Toggle sidebar', onclick: () => {
-      if (innerWidth <= 720) document.getElementById('app').classList.toggle('sidebar-open')
+function header (a, { crumbs = [], title, actions = [], seg } = {}) {
+  return h('div', { class: 'head' },
+    h('button', { class: 'btn icon sm ghost sidebar-toggle', type: 'button', 'aria-label': 'Toggle sidebar', title: 'Toggle sidebar', style: 'align-self:flex-start', onclick: () => {
+      if (innerWidth <= 760) document.getElementById('app').classList.toggle('sidebar-open')
       else { S.sidebar = !S.sidebar; renderSidebar() }
     } }, ico('sidebar')),
-    h('nav', { class: 'crumbs', 'aria-label': 'Folder path' }, crumbs), ...actions)
+    h('div', { class: 'titles' },
+      h('nav', { class: 'crumbs', 'aria-label': 'Folder path' }, crumbs),
+      h('h1', { class: 'title' }, title)),
+    seg, ...actions)
 }
 
 async function renderMain () {
   const main = document.querySelector('main'); if (!main) return
+  main.ondragenter = main.ondragleave = main.ondragover = main.ondrop = null
   const a = acct()
   if (!S.accounts.length) {
-    return main.replaceChildren(toolbar([]), h('div', { class: 'empty' }, ico('stack'),
+    return main.replaceChildren(header(null, { title: 'Welcome' }), h('div', { class: 'empty' }, cap('orange', 'wow', 96),
       h('h2', { text: 'Add your first MEGA account' }),
-      h('p', { text: 'Each account keeps its own label and, if you want, its own proxy. Add as many as you like.' }),
-      h('button', { class: 'btn primary', onclick: addAccount }, ico('plus'), 'Add Account')))
+      h('p', { text: 'Each account gets its own colour, label and, if you want, its own proxy. Add as many as you like.' }),
+      btn({ class: 'btn primary', onclick: addAccount }, ico('plus'), 'Add account')))
   }
-  if (!a) return main.replaceChildren(toolbar([]), h('div', { class: 'empty' }, h('p', { text: 'Choose an account.' })))
+  if (!a) return main.replaceChildren(header(null, { title: 'mega-hub' }), h('div', { class: 'empty' }, h('p', { text: 'Choose an account.' })))
   if (!a.connected) return renderConnect(main, a)
 
   let data
   try { data = await api('GET', `/api/a/${a.id}/list${S.folder ? `?folder=${encodeURIComponent(S.folder)}` : ''}`) }
   catch (e) {
     if (e.message.includes('not connected')) { a.connected = false; return renderConnect(main, a) }
-    return main.replaceChildren(toolbar([]), h('div', { class: 'empty' }, h('h2', { text: 'Couldn’t load this folder' }), h('p', { text: e.message }), h('button', { class: 'btn', text: 'Try Again', onclick: renderMain })))
+    return main.replaceChildren(header(a, { title: a.label }), h('div', { class: 'empty' }, cap(colorOf(a), 'dead', 80), h('h2', { text: 'Couldn’t load this folder' }), h('p', { text: e.message }), btn({ class: 'btn', text: 'Try again', onclick: renderMain })))
   }
-  if (acct() !== a) return // switched accounts while loading
+  if (acct() !== a) return
   S.data = data; S.folder = data.folder
   if (S.cursor >= data.items.length) S.cursor = data.items.length - 1
   renderSidebar()
   const inTrash = data.path[0]?.id === data.trash
 
-  const crumbs = data.path.flatMap((p, i) => [i ? h('span', { class: 'sep', 'aria-hidden': 'true', text: '›' }) : null,
-    h('button', { text: p.name, 'aria-current': i === data.path.length - 1 ? 'page' : null, onclick: () => go(p.id) })])
+  const crumbs = [h('span', { text: a.label, style: 'font-weight:600;padding:1px 6px 1px 0' }), ...data.path.slice(0, -1).flatMap(p => [h('span', { class: 'sep', 'aria-hidden': 'true', text: '/' }),
+    h('button', { type: 'button', text: p.name, onclick: () => { sound('paper'); go(p.id) } })])]
   const fileInput = h('input', { type: 'file', multiple: true, hidden: true, onchange: () => { upload([...fileInput.files]); fileInput.value = '' } })
+  const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Location' },
+    h('button', { type: 'button', 'aria-pressed': String(!inTrash), onclick: () => { sound('tick'); go(null) } }, ico('drive'), 'Cloud drive'),
+    h('button', { type: 'button', 'aria-pressed': String(inTrash), onclick: () => { sound('tick'); go(data.trash) } }, raw(T.icon('trash', { size: 16, motion: false })), 'Rubbish bin'))
   const actions = inTrash ? [] : [
-    h('button', { class: 'btn', onclick: newFolder }, ico('newfolder'), 'New Folder'),
-    h('button', { class: 'btn primary', onclick: () => fileInput.click() }, ico('upload'), 'Upload'), fileInput]
+    btn({ class: 'btn', onclick: newFolder }, ico('newfolder'), 'New folder'),
+    h('button', { class: 'btn primary', type: 'button', 'data-motion': 'send', onclick: () => fileInput.click() }, raw(T.icon('send', { size: 18, motion: false })), 'Upload'), fileInput]
 
-  const body = data.items.length ? fileTable(data, inTrash) : h('div', { class: 'empty' }, ico(inTrash ? 'bin' : 'folder'),
-    h('h2', { text: inTrash ? 'Rubbish Bin is empty' : 'This folder is empty' }),
-    h('p', { text: inTrash ? 'Things you move to the bin show up here until you delete them.' : 'Drop files here, or click Upload.' }))
-  main.replaceChildren(toolbar(crumbs, actions), body, h('div', { class: 'drop', text: `Drop to upload to ${data.path.at(-1).name}` }))
+  const body = data.items.length ? fileTable(data, inTrash) : h('div', { class: 'empty' },
+    cap(colorOf(a), inTrash ? 'flat' : 'smile', 80),
+    h('h2', { text: inTrash ? 'Rubbish bin is empty' : 'Nothing here yet' }),
+    h('p', { text: inTrash ? 'Things you move to the bin wait here until you delete them for good.' : 'Drop files anywhere on this card, or click Upload.' }))
+  main.replaceChildren(header(a, { crumbs, title: data.path.at(-1).name, seg, actions }), body,
+    h('div', { class: 'drop' }, cap(colorOf(a), 'wow', 72), h('span', { text: `Drop to upload to ${data.path.at(-1).name}` })))
 
   if (!inTrash) {
     let depth = 0
-    main.ondragenter = e => { if (e.dataTransfer.types.includes('Files')) { depth++; main.classList.add('dragging') } }
+    main.ondragenter = e => { if (e.dataTransfer.types.includes('Files')) { if (!depth++) sound('pop', main); main.classList.add('dragging') } }
     main.ondragleave = () => { if (--depth <= 0) { depth = 0; main.classList.remove('dragging') } }
     main.ondragover = e => e.preventDefault()
     main.ondrop = e => { e.preventDefault(); depth = 0; main.classList.remove('dragging'); if (e.dataTransfer.files.length) upload([...e.dataTransfer.files]) }
-  } else main.ondragenter = main.ondragleave = main.ondragover = main.ondrop = null
+  }
 }
 
 function renderConnect (main, a) {
-  const code = h('input', { id: 'code', inputmode: 'numeric', autocomplete: 'one-time-code', pattern: '[0-9]{6}', maxlength: 6, placeholder: '123456', style: 'width:140px;text-align:center;letter-spacing:.2em' })
+  const code = h('input', { id: 'code', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 6, placeholder: '123456', style: 'width:160px;text-align:center;letter-spacing:.25em;font-family:var(--mono)' })
   const err = h('p', { class: 'err', role: 'alert' })
   const status = h('p', { class: 'status' })
-  const btn = h('button', { class: 'btn primary', text: 'Connect' })
+  const go = h('button', { class: 'btn primary', text: 'Connect', 'data-ui-sound': 'press' })
   const connect = async () => {
-    btn.disabled = true; err.textContent = ''
+    go.disabled = true; err.textContent = ''; delete S.failed[a.id]
     status.replaceChildren(h('span', { class: 'spin' }), a.proxy ? `Signing in via ${a.proxy.scheme}…` : 'Signing in…')
-    S.connecting[a.id] = true
+    S.connecting[a.id] = true; renderSidebar(); paint()
     try {
       await api('POST', `/api/accounts/${a.id}/connect`, { code: code.value })
-      delete S.need2fa[a.id]; await loadAccounts(); if (S.sel === a.id) renderMain()
+      delete S.need2fa[a.id]; delete S.connecting[a.id]; sound('success'); await loadAccounts(); if (S.sel === a.id) renderMain()
     } catch (e) {
-      if (e.needs2fa) S.need2fa[a.id] = true
-      status.textContent = ''; err.textContent = e.message; btn.disabled = false
-      if (S.sel === a.id) { renderConnectInto(); if (e.needs2fa) code.focus() }
-    } finally { delete S.connecting[a.id] }
+      delete S.connecting[a.id]
+      if (e.needs2fa) S.need2fa[a.id] = true; else S.failed[a.id] = true
+      status.textContent = ''; err.textContent = e.message; go.disabled = false; sound('error')
+      renderSidebar()
+      if (S.sel === a.id) { paint(); if (e.needs2fa) code.focus() }
+    }
   }
-  const renderConnectInto = () => main.replaceChildren(toolbar([h('button', { text: a.label })]), h('div', { class: 'empty' },
-    ico('drive'),
-    h('h2', { text: `Connect ${a.label}` }),
+  const paint = () => main.replaceChildren(header(a, { title: a.label }), h('div', { class: 'empty' },
+    cap(colorOf(a), faceOf(a), 96),
+    h('h2', { text: S.connecting[a.id] ? `Waking ${a.label}…` : `Connect ${a.label}` }),
     h('p', { text: `${a.email}${a.proxy ? ` · via ${a.proxy.scheme}://${a.proxy.host}` : ' · direct connection'}` }),
-    h('form', { onsubmit: e => { e.preventDefault(); connect() }, style: 'display:grid;gap:10px;justify-items:center;margin-top:6px' },
-      S.need2fa[a.id] && h('div', { class: 'field', style: 'justify-items:center' }, h('label', { for: 'code', text: 'Two-factor code' }), code),
-      err, status, btn)))
-  renderConnectInto()
-  // reconnect automatically after a hub restart unless MEGA wants a fresh 2FA code
+    h('form', { onsubmit: e => { e.preventDefault(); connect() }, style: 'display:grid;gap:12px;justify-items:center;margin-top:8px' },
+      S.need2fa[a.id] && h('div', { class: 'field', style: 'justify-items:center;margin:0' }, h('label', { for: 'code', text: 'Two-factor code' }), code),
+      err, status, go)))
+  paint()
+  // reconnect on open after a hub restart, unless MEGA wants a fresh 2FA code
   if (!S.need2fa[a.id] && !S.connecting[a.id] && !S.autoTried[a.id]) { S.autoTried[a.id] = true; connect() }
 }
 
 function fileTable (data, inTrash) {
-  const a = acct()
-  const rows = data.items.map((it, i) => {
-    const tr = h('tr', { 'aria-selected': String(i === S.cursor), 'data-i': i,
-      onclick: () => setCursor(i),
-      ondblclick: () => open(it),
-      oncontextmenu: e => { e.preventDefault(); setCursor(i); menu(e.clientX, e.clientY, itemMenu(it, inTrash)) } },
-      h('td', { class: 'c-name' }, ico(it.dir ? 'folder' : 'file', it.dir ? 'folder' : 'muted'), h('span', { class: 'nm', text: it.name }),
-        it.shared && h('span', { class: 'shared', title: 'Shared by link', 'aria-label': 'Shared by link' }, ico('link'))),
-      h('td', { class: 'c-date muted', text: fmtDate(it.mtime) }),
-      h('td', { class: 'c-size muted', text: it.dir ? '—' : fmtSize(it.size) }),
-      h('td', { class: 'c-act' }, h('button', { class: 'btn icon', 'aria-label': `Actions for ${it.name}`, onclick: e => { e.stopPropagation(); setCursor(i); menuAt(e.currentTarget, itemMenu(it, inTrash)) } }, ico('more'))))
-    return tr
-  })
-  const list = h('div', { class: 'list', tabindex: 0, role: 'grid', 'aria-label': `Contents of ${data.path.at(-1).name}`, onkeydown: e => {
-    const n = data.items.length, it = data.items[S.cursor]
-    if (e.target.tagName === 'INPUT') return
-    if (e.key === 'ArrowDown') { e.preventDefault(); setCursor(Math.min(n - 1, S.cursor + 1)) }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); setCursor(Math.max(0, S.cursor - 1)) }
-    else if (e.key === 'Enter' && it) { e.preventDefault(); open(it) }
-    else if (e.key === 'F2' && it) { e.preventDefault(); rename(it) }
-    else if ((e.key === 'Delete' || (e.key === 'Backspace' && (e.metaKey || e.ctrlKey))) && it) { e.preventDefault(); inTrash ? deleteForever(it) : toBin(it) }
-    else if (e.key === 'Backspace' && data.path.length > 1) { e.preventDefault(); go(data.path.at(-2).id) }
-    else if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { const r = list.querySelector('[aria-selected="true"]'); if (r && it) { e.preventDefault(); menuAt(r.querySelector('.c-act button'), itemMenu(it, inTrash)) } }
-  } },
-    h('table', {}, h('thead', {}, h('tr', {}, h('th', { text: 'Name' }), h('th', { class: 'c-date', text: 'Date Modified' }), h('th', { class: 'c-size', text: 'Size' }), h('th', { class: 'c-act' }, h('span', { class: 'sr', text: 'Actions' })))),
+  const a = acct(), color = colorOf(a)
+  const rows = data.items.map((it, i) => h('tr', { 'aria-selected': String(i === S.cursor), 'data-i': i,
+    onclick: () => setCursor(i),
+    ondblclick: () => open(it),
+    oncontextmenu: e => { e.preventDefault(); setCursor(i); menu(e.clientX, e.clientY, itemMenu(it, inTrash)) } },
+    h('td', { class: 'c-name' }, it.dir ? h('span', { style: `color:${color};display:inline-flex` }, ico('folder')) : ico('file', 'muted'),
+      h('span', { class: 'nm', text: it.name }),
+      it.shared && h('span', { class: 'shared', title: 'Anyone with the link can open this' }, ico('link'), 'Link')),
+    h('td', { class: 'c-date muted', text: fmtDate(it.mtime) }),
+    h('td', { class: 'c-size muted', text: it.dir ? '—' : fmtSize(it.size) }),
+    h('td', { class: 'c-act' }, h('button', { class: 'btn icon sm', type: 'button', 'aria-label': `Actions for ${it.name}`, onclick: e => { e.stopPropagation(); setCursor(i); menuAt(e.currentTarget, itemMenu(it, inTrash)) } }, ico('more')))))
+  const list = h('div', { class: 'list', tabindex: 0, role: 'grid', 'aria-label': `Contents of ${data.path.at(-1).name}`,
+    onkeyup: e => { if (e.key.startsWith('Arrow')) T.keys.up(e.code) },
+    onkeydown: e => {
+      const n = data.items.length, it = data.items[S.cursor]
+      if (e.target.tagName === 'INPUT') return
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault(); if (!e.repeat) T.keys.down(e.code)
+        setCursor(e.key === 'ArrowDown' ? Math.min(n - 1, S.cursor + 1) : Math.max(0, S.cursor - 1))
+      }
+      else if (e.key === 'Enter' && it) { e.preventDefault(); open(it) }
+      else if (e.key === 'F2' && it) { e.preventDefault(); rename(it) }
+      else if ((e.key === 'Delete' || (e.key === 'Backspace' && (e.metaKey || e.ctrlKey))) && it) { e.preventDefault(); inTrash ? deleteForever(it) : toBin(it) }
+      else if (e.key === 'Backspace' && data.path.length > 1) { e.preventDefault(); sound('paper'); go(data.path.at(-2).id) }
+      else if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { const r = list.querySelector('[aria-selected="true"]'); if (r && it) { e.preventDefault(); menuAt(r.querySelector('.c-act button'), itemMenu(it, inTrash)) } }
+    } },
+    h('table', {}, h('thead', {}, h('tr', {}, h('th', { text: 'Name' }), h('th', { class: 'c-date', text: 'Modified' }), h('th', { class: 'c-size', text: 'Size' }), h('th', { class: 'c-act' }, h('span', { class: 'sr', text: 'Actions' })))),
       h('tbody', {}, rows)))
   queueMicrotask(() => list.focus({ preventScroll: true }))
   return list
@@ -509,36 +563,37 @@ function setCursor (i) {
 }
 
 function open (it) {
-  if (it.dir) return go(it.id)
-  const a = h('a', { href: `/api/a/${S.sel}/download?node=${encodeURIComponent(it.id)}`, download: it.name })
-  document.body.append(a); a.click(); a.remove()
-  toast(`Downloading “${it.name}”…`)
+  if (it.dir) { sound('paper'); return go(it.id) }
+  const link = h('a', { href: `/api/a/${S.sel}/download?node=${encodeURIComponent(it.id)}`, download: it.name })
+  document.body.append(link); link.click(); link.remove()
+  toast(`Downloading “${it.name}”…`, { icon: 'send' })
 }
 
 const itemMenu = (it, inTrash) => inTrash ? [
-  { label: 'Put Back to Cloud Drive', run: () => act(() => api('POST', `/api/a/${S.sel}/move`, { node: it.id, target: null }), `Moved “${it.name}” to Cloud Drive`) },
+  { label: 'Put back in Cloud drive', icon: 'check', run: () => act(() => api('POST', `/api/a/${S.sel}/move`, { node: it.id, target: null }), `Put back “${it.name}”`) },
   '-',
-  { label: 'Delete Immediately…', danger: true, run: () => deleteForever(it) }
+  { label: 'Delete for good…', icon: 'trash', danger: true, run: () => deleteForever(it) }
 ] : [
-  { label: it.dir ? 'Open' : 'Download', run: () => open(it) },
+  { label: it.dir ? 'Open' : 'Download', icon: it.dir ? 'mail' : 'send', run: () => open(it) },
   '-',
-  { label: it.shared ? 'Copy Link' : 'Create & Copy Link', run: () => copyLink(it) },
-  it.shared && { label: 'Remove Link', run: () => act(() => api('POST', `/api/a/${S.sel}/unlink`, { node: it.id }), 'Link removed. Anyone with the old link can’t open it now.') },
+  { label: it.shared ? 'Copy link' : 'Create & copy link', icon: 'key', run: () => copyLink(it) },
+  it.shared && { label: 'Remove link', icon: 'lock', run: () => act(() => api('POST', `/api/a/${S.sel}/unlink`, { node: it.id }), 'Link removed. The old link no longer opens it.') },
   '-',
-  { label: 'Rename', run: () => rename(it) },
-  { label: 'Move To…', run: () => moveTo(it) },
+  { label: 'Rename', icon: 'star', run: () => rename(it) },
+  { label: 'Move to…', icon: 'rocket', run: () => moveTo(it) },
   '-',
-  { label: 'Move to Rubbish Bin', danger: true, run: () => toBin(it) }
+  { label: 'Move to rubbish bin', icon: 'trash', danger: true, run: () => toBin(it) }
 ]
 
-async function act (fn, ok) {
-  try { await fn(); toast(ok); renderMain() } catch (e) { toast(e.message, { bad: true }) }
+async function act (fn, ok, icon) {
+  try { await fn(); toast(ok, { icon }); renderMain() } catch (e) { toast(e.message, { bad: true }) }
 }
 
 async function copyLink (it) {
   try {
     const { url } = await api('POST', `/api/a/${S.sel}/link`, { node: it.id })
-    await navigator.clipboard.writeText(url).then(() => toast(`Link to “${it.name}” copied`), () => toast(url))
+    await navigator.clipboard.writeText(url).then(() => toast(`Link to “${it.name}” copied`, { icon: 'key' }), () => toast(url))
+    sound('coin')
     if (!it.shared) renderMain()
   } catch (e) { toast(e.message, { bad: true }) }
 }
@@ -548,13 +603,13 @@ async function toBin (it) {
   try {
     await api('POST', `/api/a/${id}/delete`, { node: it.id })
     renderMain(); refreshQuota(id)
-    toast(`Moved “${it.name}” to Rubbish Bin`, { action: { label: 'Undo', run: () => act(() => api('POST', `/api/a/${id}/move`, { node: it.id, target: from }), `Put back “${it.name}”`) } })
+    toast(`Moved “${it.name}” to the bin`, { icon: 'trash', action: { label: 'Undo', run: () => act(() => api('POST', `/api/a/${id}/move`, { node: it.id, target: from }), `Put back “${it.name}”`) } })
   } catch (e) { toast(e.message, { bad: true }) }
 }
 
 async function deleteForever (it) {
-  if (!await confirmSheet({ title: `Delete “${it.name}” immediately?`, text: 'This can’t be undone. MEGA removes it for good.', confirm: 'Delete', danger: true })) return
-  act(() => api('POST', `/api/a/${S.sel}/delete`, { node: it.id, permanent: true }), `Deleted “${it.name}”`).then(() => refreshQuota(S.sel))
+  if (!await confirmSheet({ title: `Delete “${it.name}” for good?`, text: 'This can’t be undone. MEGA removes it permanently.', confirm: 'Delete', danger: true })) return
+  act(() => api('POST', `/api/a/${S.sel}/delete`, { node: it.id, permanent: true }), `Deleted “${it.name}”`, 'trash').then(() => refreshQuota(S.sel))
 }
 
 function rename (it) {
@@ -567,7 +622,7 @@ function rename (it) {
     const v = input.value.trim()
     if (!save || !v || v === it.name) return renderMain()
     if (v.includes('/')) { toast('Names can’t contain “/”.', { bad: true }); return renderMain() }
-    act(() => api('POST', `/api/a/${S.sel}/rename`, { node: it.id, name: v }), `Renamed to “${v}”`)
+    act(() => api('POST', `/api/a/${S.sel}/rename`, { node: it.id, name: v }), `Renamed to “${v}”`, 'star')
   }
   input.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') finish(true); if (e.key === 'Escape') finish(false) }
   input.onblur = () => finish(true)
@@ -575,30 +630,29 @@ function rename (it) {
   nm.replaceWith(input)
   input.focus()
   const dot = it.dir ? -1 : it.name.lastIndexOf('.')
-  input.setSelectionRange(0, dot > 0 ? dot : it.name.length) // Finder-style: select the name, not the extension
+  input.setSelectionRange(0, dot > 0 ? dot : it.name.length)
 }
 
 async function moveTo (it) {
   let folders
   try { folders = await api('GET', `/api/a/${S.sel}/folders`) } catch (e) { return toast(e.message, { bad: true }) }
-  // a folder can't move into itself or below itself
   const own = folders.find(f => f.id === it.id)?.path
   folders = folders.filter(f => f.id !== S.folder && !(own && f.path.startsWith(own)))
-  if (!folders.length) return toast('There’s no other folder to move this to. Create one first.', { bad: true })
+  if (!folders.length) return toast('There’s no other folder to move this to. Make one first.', { bad: true })
   sheet(close => {
     const err = h('p', { class: 'err', role: 'alert' })
     return h('form', { class: 'sheet', onsubmit: async e => {
       e.preventDefault()
       const t = new FormData(e.target).get('target')
       if (!t) { err.textContent = 'Choose a folder.'; return }
-      try { await api('POST', `/api/a/${S.sel}/move`, { node: it.id, target: t }); close(); toast(`Moved “${it.name}”`); renderMain() }
+      try { await api('POST', `/api/a/${S.sel}/move`, { node: it.id, target: t }); close(); toast(`Moved “${it.name}”`, { icon: 'rocket' }); renderMain() }
       catch (x) { err.textContent = x.message }
     } },
-      h('h2', { text: `Move “${it.name}”` }), h('p', { class: 'lede', text: 'Choose a destination in this account.' }),
+      h('div', { class: 'top' }, h('div', {}, h('h2', { text: `Move “${it.name}”` }), h('p', { class: 'lede', text: 'Pick a folder in this account.' }))),
       h('div', { class: 'folders', role: 'radiogroup', 'aria-label': 'Destination folder' }, folders.map((f, i) =>
-        h('label', {}, h('input', { type: 'radio', name: 'target', value: f.id, autofocus: i === 0 }), f.path === '/' ? 'Cloud Drive' : f.path.slice(1, -1)))),
+        h('label', { 'data-hover-sound': true }, h('input', { type: 'radio', name: 'target', value: f.id, autofocus: i === 0, onchange: e => sound('tick', e.target) }), ico('folder'), f.path === '/' ? 'Cloud drive' : f.path.slice(1, -1)))),
       err,
-      h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn', text: 'Cancel', onclick: close }), h('button', { class: 'btn primary', text: 'Move' })))
+      h('div', { class: 'actions' }, btn({ class: 'btn ghost', text: 'Cancel', onclick: close }), h('button', { class: 'btn primary', text: 'Move', 'data-ui-sound': 'press' })))
   })
 }
 
@@ -611,23 +665,23 @@ function newFolder () {
       e.preventDefault()
       const v = name.value.trim()
       if (v.includes('/')) { err.textContent = 'Names can’t contain “/”.'; return }
-      try { await api('POST', `/api/a/${S.sel}/mkdir`, { folder: S.folder, name: v }); close(); renderMain() }
+      try { await api('POST', `/api/a/${S.sel}/mkdir`, { folder: S.folder, name: v }); close(); sound('paper'); renderMain() }
       catch (x) { err.textContent = x.message }
     } },
-      h('h2', { text: 'New Folder' }),
+      h('div', { class: 'top' }, h('h2', { text: 'New folder' })),
       h('div', { class: 'field' }, h('label', { for: 'fname', text: 'Name' }), name), err,
-      h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn', text: 'Cancel', onclick: close }), h('button', { class: 'btn primary', text: 'Create' })))
+      h('div', { class: 'actions' }, btn({ class: 'btn ghost', text: 'Cancel', onclick: close }), h('button', { class: 'btn primary', text: 'Create', 'data-ui-sound': 'press' })))
   })
 }
 
 async function upload (files) {
   const id = S.sel, folder = S.folder, where = S.data.path.at(-1).name
   let xhr = null, cancelled = false
-  const t = toast('', { progress: true, sticky: true, action: { label: 'Cancel', run: () => { cancelled = true; xhr?.abort() } } })
+  const t = toast('', { progress: true, sticky: true, icon: 'send', action: { label: 'Cancel', run: () => { cancelled = true; xhr?.abort() } } })
   let done = 0
   for (const [n, f] of files.entries()) {
     if (cancelled) break
-    t.set(files.length > 1 ? `Uploading ${n + 1} of ${files.length} · ${f.name}` : `Uploading “${f.name}” to ${where}`)
+    t.set(files.length > 1 ? `Uploading ${n + 1} of ${files.length} · ${f.name}` : `Uploading “${f.name}”`)
     try {
       await new Promise((ok, fail) => {
         xhr = new XMLHttpRequest()
@@ -639,19 +693,29 @@ async function upload (files) {
         xhr.send(f)
       })
       done++
-    } catch (e) {
-      if (!cancelled) toast(`“${f.name}” didn’t upload: ${e.message}`, { bad: true })
-    }
+    } catch (e) { if (!cancelled) toast(`“${f.name}” didn’t upload: ${e.message}`, { bad: true }) }
   }
   t.close()
-  if (done) toast(done === 1 && files.length === 1 ? `Uploaded “${files[0].name}”` : `Uploaded ${done} of ${files.length} files to ${where}`)
+  if (done) {
+    sound('success')
+    toast(done === 1 && files.length === 1 ? `Uploaded “${files[0].name}” to ${where}` : `Uploaded ${done} of ${files.length} files to ${where}`, { icon: 'check' })
+    S.wink[id] = true; renderSidebar(); setTimeout(() => { delete S.wink[id]; renderSidebar() }, 1600)
+  }
   if (S.sel === id && S.folder === folder) renderMain()
   refreshQuota(id)
 }
 
 // ---------- account sheets ----------
 const PROXY_HINT = 'Optional. socks5h sends DNS through the proxy too. Leave empty to connect directly.'
+const proxyOk = v => !v || /^(https?|socks5h?|socks4a?):\/\/\S+$/.test(v.trim())
+function swatches (current, onpick) {
+  return h('div', { class: 'swatches', role: 'radiogroup', 'aria-label': 'Colour' }, PALETTE.map(([name, hex]) =>
+    h('label', { title: name, style: `background:${hex}` }, h('input', { type: 'radio', name: 'color', value: hex, checked: hex === current, 'aria-label': name, onchange: () => { sound('tick'); onpick(hex) } }))))
+}
+
 function addAccount () {
+  const nextId = Math.max(0, ...S.accounts.map(a => a.id)) + 1
+  let color = PALETTE[(nextId - 1) % PALETTE.length][1]
   sheet(close => {
     const f = {
       label: h('input', { id: 'a-label', placeholder: 'Media', autofocus: true }),
@@ -660,42 +724,51 @@ function addAccount () {
       proxy: h('input', { id: 'a-proxy', class: 'mono', placeholder: 'socks5h://user:pass@host:1080', autocomplete: 'off', spellcheck: 'false' }),
       code: h('input', { id: 'a-code', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 6, placeholder: '123456' })
     }
+    const preview = cap(color, 'sleep', 64)
+    const setFace = face => { preview.innerHTML = T.keycap({ color, face, size: 64 }) }
     const codeField = h('div', { class: 'field', hidden: true }, h('label', { for: 'a-code', text: 'Two-factor code' }), f.code, h('span', { class: 'hint', text: 'From your authenticator app.' }))
     const err = h('p', { class: 'err', role: 'alert' })
     const status = h('p', { class: 'status', 'aria-live': 'polite' })
-    const btn = h('button', { class: 'btn primary', text: 'Sign In & Add' })
-    f.proxy.oninput = () => { f.proxy.setCustomValidity(f.proxy.value && !/^(https?|socks5h?|socks4a?):\/\/\S+$/.test(f.proxy.value.trim()) ? 'Start with socks5h://, socks5://, http:// or https://' : '') }
+    const go = h('button', { class: 'btn primary', text: 'Sign in & add', 'data-ui-sound': 'press' })
+    f.proxy.oninput = () => f.proxy.setCustomValidity(proxyOk(f.proxy.value) ? '' : 'Start with socks5h://, socks5://, http:// or https://')
+    f.email.oninput = () => setFace(f.email.value ? 'focus' : 'sleep')
     return h('form', { class: 'sheet', onsubmit: async e => {
-      e.preventDefault(); err.textContent = ''; btn.disabled = true
+      e.preventDefault(); err.textContent = ''; go.disabled = true; setFace('focus')
       status.replaceChildren(h('span', { class: 'spin' }), f.proxy.value.trim() ? 'Signing in to MEGA through the proxy…' : 'Signing in to MEGA…')
       try {
         const { id } = await api('POST', '/api/accounts', Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.value])))
+        localStorage.setItem(`hub.color.${id}`, color)
+        setFace('smile'); sound('success', go)
         close(); await loadAccounts(); select(id); checkRoute(id)
-        toast(`Added ${S.accounts.find(a => a.id === id)?.label}`)
+        toast(`Added ${S.accounts.find(a => a.id === id)?.label}`, { icon: 'check' })
       } catch (x) {
-        status.textContent = ''; err.textContent = x.message; btn.disabled = false
+        status.textContent = ''; err.textContent = x.message; go.disabled = false; sound('error', go)
+        setFace(x.needs2fa ? 'meh' : 'dead')
         if (x.needs2fa) { codeField.hidden = false; f.code.focus() }
       }
     } },
-      h('h2', { text: 'Add MEGA Account' }),
-      h('p', { class: 'lede', text: 'mega-hub signs in first, so only working accounts get saved. Credentials are stored encrypted on this machine.' }),
-      h('div', { class: 'field' }, h('label', { for: 'a-label', text: 'Label' }), f.label, h('span', { class: 'hint', text: 'What you’ll see in the sidebar. Defaults to the email name.' })),
+      h('div', { class: 'top' }, preview, h('div', {}, h('h2', { text: 'Add a MEGA account' }), h('p', { class: 'lede', text: 'Signs in first, so only working accounts get saved. Stored encrypted on this machine.' }))),
+      h('div', { class: 'field' }, h('label', { for: 'a-label', text: 'Label' }), f.label),
+      h('div', { class: 'field' }, h('span', { style: 'font-weight:600;font-size:13px', text: 'Colour' }), swatches(color, hex => { color = hex; setFace('smile') })),
       h('div', { class: 'field' }, h('label', { for: 'a-email', text: 'Email' }), f.email),
       h('div', { class: 'field' }, h('label', { for: 'a-pass', text: 'Password' }), f.password),
       h('div', { class: 'field' }, h('label', { for: 'a-proxy', text: 'Proxy' }), f.proxy, h('span', { class: 'hint', text: PROXY_HINT })),
       codeField, err, status,
-      h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn', text: 'Cancel', onclick: close }), btn))
+      h('div', { class: 'actions' }, btn({ class: 'btn ghost', text: 'Cancel', onclick: close }), go))
   })
 }
 
 function editAccount (a) {
+  let color = colorOf(a)
   sheet(close => {
     const label = h('input', { id: 'e-label', value: a.label, required: true, autofocus: true })
     const proxy = h('input', { id: 'e-proxy', class: 'mono', placeholder: a.proxy ? `keep ${a.proxy.scheme}://${a.proxy.host}` : 'socks5h://user:pass@host:1080', autocomplete: 'off', spellcheck: 'false' })
     const clear = h('input', { type: 'checkbox', id: 'e-clear' })
     const pass = h('input', { id: 'e-pass', type: 'password', autocomplete: 'new-password', placeholder: 'keep current' })
     const err = h('p', { class: 'err', role: 'alert' })
-    clear.onchange = () => { proxy.disabled = clear.checked }
+    const preview = cap(color, faceOf(a), 64)
+    proxy.oninput = () => proxy.setCustomValidity(proxyOk(proxy.value) ? '' : 'Start with socks5h://, socks5://, http:// or https://')
+    clear.onchange = () => { proxy.disabled = clear.checked; sound('toggle', clear) }
     return h('form', { class: 'sheet', onsubmit: async e => {
       e.preventDefault()
       const body = { label: label.value }
@@ -704,30 +777,33 @@ function editAccount (a) {
       if (pass.value) body.password = pass.value
       try {
         await api('PATCH', `/api/accounts/${a.id}`, body)
+        localStorage.setItem(`hub.color.${a.id}`, color)
         if ('proxy' in body) delete S.routes[a.id]
+        if ('proxy' in body || body.password) { delete S.failed[a.id]; delete S.autoTried[a.id] }
         close(); await loadAccounts(); renderMain()
-        toast('proxy' in body || body.password ? `Saved. ${label.value} will sign in again with the new settings.` : 'Saved')
-      } catch (x) { err.textContent = x.message }
+        toast('proxy' in body || body.password ? `Saved. ${label.value} signs in again with the new settings.` : 'Saved', { icon: 'check' })
+      } catch (x) { err.textContent = x.message; sound('error') }
     } },
-      h('h2', { text: `Edit ${a.label}` }), h('p', { class: 'lede', text: a.email }),
+      h('div', { class: 'top' }, preview, h('div', {}, h('h2', { text: `Edit ${a.label}` }), h('p', { class: 'lede', text: a.email }))),
       h('div', { class: 'field' }, h('label', { for: 'e-label', text: 'Label' }), label),
+      h('div', { class: 'field' }, h('span', { style: 'font-weight:600;font-size:13px', text: 'Colour' }), swatches(color, hex => { color = hex; preview.innerHTML = T.keycap({ color, face: 'smile', size: 64 }) })),
       h('div', { class: 'field' }, h('label', { for: 'e-proxy', text: 'Proxy' }), proxy, h('span', { class: 'hint', text: a.proxy ? 'Leave empty to keep the current proxy.' : PROXY_HINT })),
       a.proxy && h('label', { class: 'check' }, clear, 'Connect directly (remove proxy)'),
-      h('div', { class: 'field' }, h('label', { for: 'e-pass', text: 'MEGA Password' }), pass, h('span', { class: 'hint', text: 'Only if you changed it on MEGA.' })),
+      h('div', { class: 'field' }, h('label', { for: 'e-pass', text: 'MEGA password' }), pass, h('span', { class: 'hint', text: 'Only if you changed it on MEGA.' })),
       err,
-      h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn', text: 'Cancel', onclick: close }), h('button', { class: 'btn primary', text: 'Save' })))
+      h('div', { class: 'actions' }, btn({ class: 'btn ghost', text: 'Cancel', onclick: close }), h('button', { class: 'btn primary', text: 'Save', 'data-ui-sound': 'press' })))
   })
 }
 
 async function removeAccount (a) {
-  if (!await confirmSheet({ title: `Remove ${a.label} from mega-hub?`, text: 'Its saved credentials are deleted from this hub. Nothing on MEGA changes, and you can add it again later.', confirm: 'Remove', danger: true })) return
+  if (!await confirmSheet({ title: `Remove ${a.label} from the hub?`, text: 'Its saved credentials are deleted here. Nothing on MEGA changes, and you can add it back later.', confirm: 'Remove', danger: true })) return
   try {
     await api('DELETE', `/api/accounts/${a.id}`)
-    delete S.routes[a.id]; delete S.quotas[a.id]
+    delete S.routes[a.id]; delete S.quotas[a.id]; localStorage.removeItem(`hub.color.${a.id}`)
     if (S.sel === a.id) S.sel = null
     await loadAccounts()
     if (!S.sel && S.accounts.length) select(S.accounts[0].id); else renderMain()
-    toast(`Removed ${a.label}`)
+    toast(`Removed ${a.label}`, { icon: 'trash' })
   } catch (e) { toast(e.message, { bad: true }) }
 }
 
@@ -738,17 +814,18 @@ function changePassword () {
     const err = h('p', { class: 'err', role: 'alert' })
     return h('form', { class: 'sheet', onsubmit: async e => {
       e.preventDefault()
-      try { await api('POST', '/api/password', { current: cur.value, password: nw.value }); close(); toast('Hub password changed') }
-      catch (x) { err.textContent = x.message }
+      try { await api('POST', '/api/password', { current: cur.value, password: nw.value }); close(); toast('Hub password changed', { icon: 'lock' }) }
+      catch (x) { err.textContent = x.message; sound('error') }
     } },
-      h('h2', { text: 'Change Hub Password' }),
-      h('div', { class: 'field' }, h('label', { for: 'p-cur', text: 'Current Password' }), cur),
-      h('div', { class: 'field' }, h('label', { for: 'p-new', text: 'New Password' }), nw, h('span', { class: 'hint', text: 'At least 8 characters.' })),
+      h('div', { class: 'top' }, h('h2', { text: 'Change hub password' })),
+      h('div', { class: 'field' }, h('label', { for: 'p-cur', text: 'Current password' }), cur),
+      h('div', { class: 'field' }, h('label', { for: 'p-new', text: 'New password' }), nw, h('span', { class: 'hint', text: 'At least 8 characters.' })),
       err,
-      h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn', text: 'Cancel', onclick: close }), h('button', { class: 'btn primary', text: 'Change Password' })))
+      h('div', { class: 'actions' }, btn({ class: 'btn ghost', text: 'Cancel', onclick: close }), h('button', { class: 'btn primary', text: 'Change password', 'data-ui-sound': 'press' })))
   })
 }
 
+T.bind(document)
 boot().catch(e => { document.getElementById('root').textContent = e.message })
 </script>
 </body>

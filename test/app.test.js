@@ -106,7 +106,7 @@ test('file routes', async t => {
 
   const list = (await call('GET', `/api/a/${id}/list`)).json
   assert.deepEqual(list.items.map(i => [i.name, i.shared]), [['docs', false], ['a.txt', true]]) // folders first
-  assert.deepEqual(list.path, [{ id: 'root', name: 'Cloud Drive' }])
+  assert.deepEqual(list.path, [{ id: 'root', name: 'Cloud drive' }])
   assert.equal(list.trash, 'trash')
 
   assert.equal((await call('GET', `/api/a/${id}/list?folder=f1`)).status, 400)
