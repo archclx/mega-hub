@@ -17,6 +17,22 @@ export async function login ({ email, password, proxy, code }) {
   return storage
 }
 
+// MEGA flags accounts that log in over and over, so keep the session and resume it.
+// Only key/sid/name/user: toJSON().options would carry the fetch fn and login options.
+export function sessionOf (s) {
+  if (!s?.sid || !s.toJSON) return null
+  const { key, sid, name, user } = s.toJSON()
+  return JSON.stringify({ key, sid, name, user })
+}
+
+// shortcut: no RSA private key after a resume, so folders other people share *to* this account won't decrypt; own drive is fine
+export async function resume ({ session, email, proxy }) {
+  const s = Storage.fromJSON({ ...JSON.parse(session), options: { email, fetch: proxyFetch(proxy) } })
+  await s.reload(true)
+  s.status = 'ready'
+  return s
+}
+
 export async function egressIp (proxy) {
   const r = await (proxyFetch(proxy) || fetch)('https://api.ipify.org', { signal: AbortSignal.timeout(15000) })
   return (await r.text()).trim()

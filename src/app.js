@@ -2,7 +2,7 @@ import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import http from 'node:http'
 import { encrypt, decrypt } from './crypto.js'
-import { login as megaLogin, egressIp, toItem, friendlyError } from './mega.js'
+import { login as megaLogin, resume as megaResume, sessionOf, egressIp, toItem, friendlyError } from './mega.js'
 import { avatarSvg, MOODS } from './avatar.js'
 
 const INDEX = new URL('../public/index.html', import.meta.url)
@@ -30,7 +30,7 @@ class HttpError extends Error {
   constructor (status, msg, extra) { super(msg); this.status = status; this.extra = extra }
 }
 
-export function createApp ({ db, key, login = megaLogin }) {
+export function createApp ({ db, key, login = megaLogin, resume = megaResume }) {
   const tokens = new Set() // browser sessions; in memory, so a restart signs you out
   const sessions = new Map() // accountId -> Promise<Storage>
   const routes = []
@@ -54,7 +54,16 @@ export function createApp ({ db, key, login = megaLogin }) {
     if (!sessions.has(id)) {
       const r = row(id)
       const proxy = decrypt(key, r.proxy)
-      const p = login({ email: r.email, password: decrypt(key, r.password), proxy, code }).catch(e => {
+      const p = (async () => {
+        if (r.session) {
+          try { return await resume({ session: decrypt(key, r.session), email: r.email, proxy }) } catch (e) {
+            // only a dead session earns a fresh password login; network trouble must not trigger one
+            if (!/ESID|EACCESS|ENOENT|EKEY/.test(String(e?.message))) throw e
+            db.prepare('update accounts set session = null where id = ?').run(id)
+          }
+        }
+        return keep(id, await login({ email: r.email, password: decrypt(key, r.password), proxy, code }))
+      })().catch(e => {
         sessions.delete(id)
         const f = friendlyError(e, !!proxy)
         throw new HttpError(f.status, f.error, { needs2fa: f.needs2fa })
@@ -64,6 +73,8 @@ export function createApp ({ db, key, login = megaLogin }) {
     }
     return sessions.get(id)
   }
+
+  const keep = (id, s) => { db.prepare('update accounts set session = ? where id = ?').run(encrypt(key, sessionOf(s)), id); return s }
 
   const storage = async id => {
     if (!sessions.has(String(id))) throw new HttpError(409, 'account not connected')
@@ -109,7 +120,7 @@ export function createApp ({ db, key, login = megaLogin }) {
     const r = db.prepare('insert into accounts (label, email, password, proxy, color) values (?, ?, ?, ?, ?)')
       .run(label, email, encrypt(key, password), encrypt(key, proxy), body.color || null)
     const id = String(r.lastInsertRowid)
-    sessions.set(id, Promise.resolve(s))
+    sessions.set(id, Promise.resolve(keep(id, s)))
     return { id: Number(id) }
   })
 
@@ -119,7 +130,8 @@ export function createApp ({ db, key, login = megaLogin }) {
     look(body)
     if (body.color) db.prepare('update accounts set color = ? where id = ?').run(body.color, id)
     if (body.label?.trim()) db.prepare('update accounts set label = ? where id = ?').run(body.label.trim(), id)
-    if (body.password) db.prepare('update accounts set password = ? where id = ?').run(encrypt(key, body.password), id)
+    // a new password means the old session may be gone; next connect logs in fresh
+    if (body.password) db.prepare('update accounts set password = ?, session = null where id = ?').run(encrypt(key, body.password), id)
     // '' clears the proxy, undefined leaves it alone
     if (body.proxy !== undefined) db.prepare('update accounts set proxy = ? where id = ?').run(encrypt(key, body.proxy?.trim() || null), id)
     if (body.password || body.proxy !== undefined) drop(id)
@@ -344,6 +356,9 @@ export function createApp ({ db, key, login = megaLogin }) {
       res.end(JSON.stringify({ error: e.message || String(e), ...e.extra }))
     }
   })
+
+  // bring back every account that has a saved session; no password logins at startup
+  for (const { id } of db.prepare('select id from accounts where session is not null').all()) connect(id).catch(() => {})
 
   return { server, sessions }
 }

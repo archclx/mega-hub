@@ -138,3 +138,39 @@ test('file routes', async t => {
   await call('POST', `/api/a/${id}/delete`, { node: 'f1', permanent: true })
   assert.equal(fake.files.f1.deleted, 'forever')
 })
+
+test('saved MEGA session resumes after restart instead of logging in again', async t => {
+  const db = openDb(':memory:'), key = deriveKey('k')
+  let logins = 0, resumes = 0, resumeError = null
+  const fake = () => Object.assign(fakeStorage(), { sid: 'sid1', toJSON: () => ({ key: 'K', sid: 'sid1', name: 'n', user: 'u', options: { email: 'm@x.io', fetch () {} } }) })
+  const login = async () => { logins++; return fake() }
+  const resume = async ({ session }) => { resumes++; assert.deepEqual(JSON.parse(session), { key: 'K', sid: 'sid1', name: 'n', user: 'u' }); if (resumeError) throw resumeError; return fake() }
+  // add an account through the first instance's API
+  const first = createApp({ db, key, login, resume })
+  await new Promise(r => first.server.listen(0, '127.0.0.1', r)); t.after(() => first.server.close())
+  const base = `http://127.0.0.1:${first.server.address().port}`
+  const j = { 'content-type': 'application/json' }
+  let r = await fetch(base + '/api/setup', { method: 'POST', headers: j, body: JSON.stringify({ password: 'longenough' }) })
+  const cookie = r.headers.get('set-cookie').split(';')[0]
+  r = await fetch(base + '/api/accounts', { method: 'POST', headers: { ...j, cookie }, body: JSON.stringify({ email: 'm@x.io', password: 'p' }) })
+  assert.equal(r.status, 200); assert.equal(logins, 1)
+  const stored = db.prepare('select session from accounts').get().session
+  assert.ok(stored && !stored.includes('sid1'), 'session is stored encrypted')
+
+  // restart: resumes, no new login
+  const second = createApp({ db, key, login, resume })
+  assert.equal(await second.sessions.get('1').then(() => 'ok'), 'ok')
+  assert.equal(resumes, 1); assert.equal(logins, 1)
+
+  // network trouble during resume must not fall back to a password login
+  resumeError = new Error('connect ETIMEDOUT')
+  const third = createApp({ db, key, login, resume })
+  await assert.rejects(third.sessions.get('1'))
+  assert.equal(logins, 1)
+
+  // a dead session does
+  resumeError = new Error('ESID (-15): Invalid or expired user session, please relogin')
+  const fourth = createApp({ db, key, login, resume })
+  await fourth.sessions.get('1')
+  assert.equal(logins, 2)
+})
