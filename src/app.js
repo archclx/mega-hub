@@ -6,6 +6,9 @@ import { login as megaLogin, egressIp, toItem, friendlyError } from './mega.js'
 import { avatarSvg, MOODS } from './avatar.js'
 
 const INDEX = new URL('../public/index.html', import.meta.url)
+const INLINE = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', bmp: 'image/bmp',
+  mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', ogg: 'audio/ogg', opus: 'audio/ogg', flac: 'audio/flac',
+  pdf: 'application/pdf', txt: 'text/plain; charset=utf-8', md: 'text/plain; charset=utf-8', log: 'text/plain; charset=utf-8', csv: 'text/plain; charset=utf-8', json: 'text/plain; charset=utf-8' }
 // fixed allowlist: no path from the URL ever reaches the filesystem
 const ASSETS = {
   '/assets/tactile.js': ['text/javascript', new URL('../public/assets/tactile.js', import.meta.url)],
@@ -178,15 +181,29 @@ export function createApp ({ db, key, login = megaLogin }) {
     return toItem(await up.complete)
   })
 
-  route('GET', '/api/a/(\\d+)/download', async ({ params: [id], query, res }) => {
+  route('GET', '/api/a/(\\d+)/download', async ({ params: [id], query, req, res }) => {
     const f = node(await storage(id), query.get('node'))
     if (f.directory) throw new HttpError(400, 'cannot download a folder')
-    res.writeHead(200, {
-      'content-type': 'application/octet-stream',
-      'content-length': f.size,
-      'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(f.name)}`
+    // inline only for types a browser can't run as script on our origin (no html/svg)
+    const type = query.get('inline') === '1' && INLINE[f.name.split('.').pop().toLowerCase()]
+    const range = type && f.size > 0 && /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '')
+    let start = 0, end = f.size - 1
+    if (range && (range[1] || range[2])) {
+      if (range[1]) { start = Number(range[1]); if (range[2]) end = Math.min(end, Number(range[2])) }
+      else start = Math.max(0, f.size - Number(range[2]))
+      if (start > end) { res.writeHead(416, { 'content-range': `bytes */${f.size}` }); return res.end() }
+    }
+    res.writeHead(range && (range[1] || range[2]) ? 206 : 200, {
+      'content-type': type || 'application/octet-stream',
+      'content-length': f.size ? end - start + 1 : 0,
+      'content-disposition': `${type ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(f.name)}`,
+      'x-content-type-options': 'nosniff',
+      ...(type && { 'accept-ranges': 'bytes', 'cache-control': 'private, max-age=3600' }),
+      ...(type && type !== 'application/pdf' && { 'content-security-policy': "sandbox; default-src 'none'" }), // chrome's pdf viewer refuses sandbox
+      ...(range && (range[1] || range[2]) && { 'content-range': `bytes ${start}-${end}/${f.size}` })
     })
-    const dl = f.download()
+    if (!f.size) return res.end()
+    const dl = f.download(start || end < f.size - 1 ? { start, end } : undefined)
     dl.on('error', e => res.destroy(e))
     res.on('close', () => dl.destroy())
     dl.pipe(res)
