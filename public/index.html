@@ -85,6 +85,35 @@ aside { display: flex; flex-direction: column; gap: 10px; min-width: 0; overflow
 .look { display: flex; align-items: center; gap: 16px; margin-bottom: 18px }
 .look .who { flex: 1; min-width: 0 }
 
+/* unified view */
+.allrow { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 22px; background: var(--card); box-shadow: var(--shadow-card); cursor: pointer; border: 0; text-align: left; width: 100% }
+.allrow:hover { box-shadow: var(--shadow-card), inset 0 0 0 1px var(--rule) }
+.allrow.sel { box-shadow: inset 0 0 0 2px var(--ink) }
+.allrow .stack { display: flex; width: 52px; height: 48px; align-items: center; margin: 2px }
+.allrow .stack .avatar:not(:first-child) { margin-left: -22px }
+.allrow .who { display: grid; gap: 2px; min-width: 0 }
+.allrow b { font-size: 15px; letter-spacing: -.01em }
+.allrow small { font-size: 11.5px; color: var(--muted) }
+.drives { flex: 1; overflow: auto; padding: 4px 24px 24px; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; align-content: start }
+.drive { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; align-items: center; padding: 18px; border-radius: 22px; background: var(--tile); border: 0; text-align: left; cursor: pointer; color: var(--ink); transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) }
+.drive:hover { box-shadow: inset 0 0 0 1px var(--rule); transform: translateY(-1px) }
+.drive.over { box-shadow: inset 0 0 0 2px var(--ink) }
+.drive .avatar { grid-row: span 2; margin: 2px }
+.drive .name { font: 900 19px/1.1 var(--font-display); letter-spacing: -.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.drive .route, .drive .meter { grid-column: 1 / -1 }
+.drive .route { grid-column: 2 }
+.drive .track { background: var(--card) }
+.picks { display: grid; gap: 6px; margin-bottom: 4px }
+.pick { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 12px; align-items: center; padding: 10px 12px; border-radius: 16px; background: var(--tile); cursor: pointer }
+.pick:has(input:checked) { box-shadow: inset 0 0 0 2px var(--ink) }
+.pick:has(input:disabled) { opacity: .55; cursor: not-allowed }
+.pick:has(input:focus-visible) { outline: 2px dashed var(--ink); outline-offset: 2px }
+.pick input { position: absolute; opacity: 0; pointer-events: none }
+.pick .avatar { grid-row: span 2; margin: 2px }
+.pick b { font-size: 14px }
+.pick small { font-size: 12px; color: var(--muted); grid-column: 2 }
+.pick .free { grid-row: span 2; grid-column: 3; font: 600 12px var(--mono); color: var(--muted); text-align: right }
+
 main { background: var(--card); border-radius: var(--r-card); box-shadow: var(--shadow-card); display: flex; flex-direction: column; min-width: 0; position: relative; overflow: hidden }
 .head { display: flex; align-items: flex-end; gap: 10px; padding: 22px 24px 14px; flex-wrap: wrap }
 .head .titles { flex: 1; min-width: 200px }
@@ -371,8 +400,7 @@ async function boot () {
   if (!st.authed) return gate('login')
   shell()
   await loadAccounts()
-  if (!S.sel && S.accounts.length) select(S.accounts[0].id)
-  else renderMain()
+  renderMain() // home is All accounts
 }
 
 async function loadAccounts () {
@@ -380,12 +408,16 @@ async function loadAccounts () {
   renderSidebar()
   for (const a of S.accounts) if (a.connected) { refreshQuota(a.id); if (!S.routes[a.id]) checkRoute(a.id) }
 }
-async function refreshQuota (id) { try { S.quotas[id] = await api('GET', `/api/a/${id}/quota`); renderSidebar() } catch {} }
+async function refreshQuota (id) { try { S.quotas[id] = await api('GET', `/api/a/${id}/quota`); renderSidebar(); if (S.sel === null) repaintAll() } catch {} }
+// the All accounts grid shows quotas too; batch the repaints when several land at once
+let allFrame = 0
+const repaintAll = () => { cancelAnimationFrame(allFrame); allFrame = requestAnimationFrame(() => { if (S.sel === null) renderMain() }) }
+const freeOf = id => { const q = S.quotas[id]; return q ? Math.max(0, q.total - q.used) : null }
 async function checkRoute (id) {
   S.routes[id] = { state: 'checking' }; renderSidebar()
   try { S.routes[id] = { state: 'ok', ip: (await api('GET', `/api/accounts/${id}/egress`)).ip } }
   catch (e) { S.routes[id] = { state: 'bad', error: e.message } }
-  renderSidebar()
+  renderSidebar(); if (S.sel === null) repaintAll()
 }
 
 // ---------- shell ----------
@@ -407,8 +439,18 @@ function renderSidebar () {
   ]) }, tIcon('gear', 18))
   aside.replaceChildren(
     h('div', { class: 'side-head' }, h('span', { class: 'wordmark', text: 'mega-hub' }), mute, gear),
+    S.accounts.length > 1 ? allRow() : null,
     ...S.accounts.map(acctCard),
     h('button', { class: 'add', type: 'button', 'data-ui-sound': 'press', onclick: addAccount }, h('span', { class: 'plus' }, ico('plus')), S.accounts.length ? 'Add account' : 'Add your first account'))
+}
+
+function allRow () {
+  const known = S.accounts.map(a => S.quotas[a.id]).filter(Boolean)
+  const free = known.reduce((n, q) => n + Math.max(0, q.total - q.used), 0)
+  const row = h('button', { class: 'allrow' + (S.sel === null ? ' sel' : ''), type: 'button', 'aria-pressed': String(S.sel === null), onclick: () => { sound('tick', row); select(null) } },
+    h('span', { class: 'stack' }, S.accounts.slice(0, 3).map(a => avatar(colorOf(a), a.label, faceOf(a), 34))),
+    h('span', { class: 'who' }, h('b', { text: 'All accounts' }), h('small', { text: `${S.accounts.length} accounts${known.length ? ` · ${fmtSize(free)} free` : ''}` })))
+  return row
 }
 
 function routeText (a) {
@@ -474,7 +516,7 @@ async function renderMain () {
       h('p', { text: 'Each account gets its own colour, label and, if you want, its own proxy. Add as many as you like.' }),
       btn({ class: 'btn primary', onclick: addAccount }, ico('plus'), 'Add account')))
   }
-  if (!a) return main.replaceChildren(header(null, { title: 'mega-hub' }), h('div', { class: 'empty' }, h('p', { text: 'Choose an account.' })))
+  if (!a) return renderAll(main)
   if (!a.connected) return renderConnect(main, a)
 
   let data
@@ -489,8 +531,12 @@ async function renderMain () {
   renderSidebar()
   const inTrash = data.path[0]?.id === data.trash
 
-  const crumbs = [h('span', { text: a.label, style: 'font-weight:600;padding:1px 6px 1px 0' }), ...data.path.slice(0, -1).flatMap(p => [h('span', { class: 'sep', 'aria-hidden': 'true', text: '/' }),
-    h('button', { type: 'button', text: p.name, onclick: () => { sound('paper'); go(p.id) } })])]
+  const sep = () => h('span', { class: 'sep', 'aria-hidden': 'true', text: '/' })
+  const crumbs = [
+    S.accounts.length > 1 && h('button', { type: 'button', text: 'All accounts', onclick: () => { sound('tick'); select(null) } }),
+    S.accounts.length > 1 && sep(),
+    data.path.length > 1 ? h('button', { type: 'button', text: a.label, style: 'font-weight:600', onclick: () => { sound('paper'); go(null) } }) : h('span', { text: a.label, style: 'font-weight:600;padding:1px 6px' }),
+    ...data.path.slice(1, -1).flatMap(p => [sep(), h('button', { type: 'button', text: p.name, onclick: () => { sound('paper'); go(p.id) } })])]
   const fileInput = h('input', { type: 'file', multiple: true, hidden: true, onchange: () => { upload([...fileInput.files]); fileInput.value = '' } })
   const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Location' },
     h('button', { type: 'button', 'aria-pressed': String(!inTrash), onclick: () => { sound('tick'); go(null) } }, ico('drive'), 'Cloud drive'),
@@ -513,6 +559,95 @@ async function renderMain () {
     main.ondragover = e => e.preventDefault()
     main.ondrop = e => { e.preventDefault(); depth = 0; main.classList.remove('dragging'); if (e.dataTransfer.files.length) upload([...e.dataTransfer.files]) }
   }
+}
+
+function renderAll (main) {
+  const known = S.accounts.map(a => S.quotas[a.id]).filter(Boolean)
+  const free = known.reduce((n, q) => n + Math.max(0, q.total - q.used), 0), total = known.reduce((n, q) => n + q.total, 0)
+  const fileInput = h('input', { type: 'file', multiple: true, hidden: true, onchange: () => { const f = [...fileInput.files]; fileInput.value = ''; if (f.length) pickAndUpload(f) } })
+  const tiles = S.accounts.map(a => {
+    const q = S.quotas[a.id], face = faceOf(a), [rt, rtitle, rcls] = routeText(a)
+    const pct = q ? Math.min(100, q.used / q.total * 100) : 0
+    const tile = h('button', { class: 'drive', type: 'button', 'aria-label': `Open ${a.label}, ${FACE_TEXT[face]}`, 'data-ui-sound': 'press', onclick: () => select(a.id),
+      oncontextmenu: e => { e.preventDefault(); menu(e.clientX, e.clientY, acctMenu(a)) } },
+      avatar(colorOf(a), a.label, face, 56),
+      h('span', { class: 'name', text: a.label }),
+      h('span', { class: 'route ' + rcls, title: rtitle }, h('span', { text: rt })),
+      h('span', { class: 'meter' },
+        q ? h('span', { class: 'track', role: 'progressbar', 'aria-label': `${a.label} storage`, 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(pct) },
+          h('span', { class: 'fill', style: `display:block;width:${pct.toFixed(1)}%;background:${pct > 90 ? 'var(--danger)' : colorOf(a)}` })) : null,
+        h('span', { text: q ? `${fmtSize(q.total - q.used)} free of ${fmtSize(q.total)}` : a.connected ? 'checking space…' : `${FACE_TEXT[face]} · drop files to connect and upload` })))
+    // dropping on a drive skips the picker: it goes to that account's Cloud drive
+    tile.ondragover = e => { e.preventDefault(); e.stopPropagation(); tile.classList.add('over') }
+    tile.ondragleave = () => tile.classList.remove('over')
+    tile.ondrop = e => { e.preventDefault(); e.stopPropagation(); tile.classList.remove('over'); main.classList.remove('dragging'); if (e.dataTransfer.files.length) uploadToRoot(a, [...e.dataTransfer.files]) }
+    return tile
+  })
+  main.replaceChildren(
+    header(null, { title: 'All accounts', crumbs: [h('span', { text: known.length ? `${S.accounts.length} accounts · ${fmtSize(free)} free of ${fmtSize(total)}` : `${S.accounts.length} accounts` })],
+      actions: [h('button', { class: 'btn primary', type: 'button', 'data-motion': 'send', onclick: () => fileInput.click() }, raw(T.icon('send', { size: 18, motion: false })), 'Upload'), fileInput] }),
+    h('div', { class: 'drives' }, tiles),
+    h('div', { class: 'drop' }, avatar('#ff8a1f', 'mega-hub', 'wink', 72), h('span', { text: 'Drop to choose an account' }), h('span', { class: 'hint', style: 'font:500 13px var(--font-ui)', text: 'or drop straight onto one' })))
+  let depth = 0
+  main.ondragenter = e => { if (e.dataTransfer.types.includes('Files')) { if (!depth++) sound('pop', main); main.classList.add('dragging') } }
+  main.ondragleave = () => { if (--depth <= 0) { depth = 0; main.classList.remove('dragging') } }
+  main.ondragover = e => e.preventDefault()
+  main.ondrop = e => { e.preventDefault(); depth = 0; main.classList.remove('dragging'); if (e.dataTransfer.files.length) pickAndUpload([...e.dataTransfer.files]) }
+  for (const a of S.accounts) if (a.connected && !S.quotas[a.id]) refreshQuota(a.id)
+}
+
+// at the top level there's no folder to decide the account, so ask once
+async function pickAndUpload (files) {
+  const size = files.reduce((n, f) => n + f.size, 0)
+  await Promise.all(S.accounts.filter(a => a.connected && !S.quotas[a.id]).map(a => refreshQuota(a.id)))
+  const fits = a => freeOf(a.id) == null || freeOf(a.id) >= size
+  const usable = S.accounts.filter(a => !S.need2fa[a.id] && fits(a))
+  const last = S.accounts.find(a => a.id === Number(localStorage.getItem('hub.lastUpload')) && usable.includes(a))
+  const roomiest = [...usable].sort((x, y) => (freeOf(y.id) ?? -1) - (freeOf(x.id) ?? -1))[0]
+  const preselect = last || roomiest
+  sheet(close => {
+    const err = h('p', { class: 'err', role: 'alert' })
+    const go = h('button', { class: 'btn primary', text: 'Upload', 'data-ui-sound': 'press', disabled: !usable.length })
+    const rows = S.accounts.map(a => {
+      const free = freeOf(a.id), ok = usable.includes(a)
+      const why = S.need2fa[a.id] ? 'Open it to enter the 2FA code first'
+        : !fits(a) ? `Needs ${fmtSize(size)}, has ${fmtSize(free)}`
+        : !a.connected ? 'Connects first, then uploads'
+        : a.proxy ? `via ${a.proxy.scheme}` : 'direct'
+      return h('label', { class: 'pick', 'data-hover-sound': true },
+        h('input', { type: 'radio', name: 'acct', value: a.id, checked: a === preselect, autofocus: a === preselect, disabled: !ok, onchange: e => sound('tick', e.target) }),
+        avatar(colorOf(a), a.label, ok ? faceOf(a) : 'sleep', 40),
+        h('b', { text: a.label }),
+        h('span', { class: 'free', text: free == null ? '—' : `${fmtSize(free)} free` }),
+        h('small', { text: why }))
+    })
+    return h('form', { class: 'sheet', onsubmit: async e => {
+      e.preventDefault()
+      const a = S.accounts.find(x => x.id === Number(new FormData(e.target).get('acct')))
+      if (!a) { err.textContent = 'Pick an account.'; return }
+      localStorage.setItem('hub.lastUpload', a.id) // ui preference, not account data
+      close(); uploadToRoot(a, files)
+    } },
+      h('div', { class: 'top' }, h('div', {},
+        h('h2', { text: files.length === 1 ? `Upload “${files[0].name}”` : `Upload ${files.length} files` }),
+        h('p', { class: 'lede', text: `${fmtSize(size)} total. It goes to the account’s Cloud drive, through that account’s own connection.` }))),
+      h('div', { class: 'picks', role: 'radiogroup', 'aria-label': 'Account' }, rows),
+      usable.length ? null : h('p', { class: 'err', text: 'No account has room for this right now.' }),
+      err,
+      h('div', { class: 'actions' }, btn({ class: 'btn ghost', text: 'Cancel', onclick: close }), go))
+  })
+}
+
+async function uploadToRoot (a, files) {
+  if (S.need2fa[a.id]) { toast(`${a.label} needs its two-factor code. Open it first.`, { bad: true }); return select(a.id) }
+  if (!a.connected) {
+    const t = toast(`Connecting ${a.label}…`, { sticky: true, icon: 'lock' })
+    S.connecting[a.id] = true; renderSidebar()
+    try { await api('POST', `/api/accounts/${a.id}/connect`, {}); delete S.connecting[a.id]; await loadAccounts() }
+    catch (e) { delete S.connecting[a.id]; if (e.needs2fa) S.need2fa[a.id] = true; else S.failed[a.id] = true; t.close(); renderSidebar(); repaintAll(); return toast(`${a.label}: ${e.message}`, { bad: true }) }
+    t.close()
+  }
+  uploadTo(a.id, null, `${a.label} · Cloud drive`, files)
 }
 
 function renderConnect (main, a) {
@@ -698,8 +833,10 @@ function newFolder () {
   })
 }
 
-async function upload (files) {
-  const id = S.sel, folder = S.folder, where = S.data.path.at(-1).name
+// inside an account the folder decides where files go; no picker needed
+const upload = files => uploadTo(S.sel, S.folder, `${acct().label} / ${S.data.path.at(-1).name}`, files)
+
+async function uploadTo (id, folder, where, files) {
   let xhr = null, cancelled = false
   const t = toast('', { progress: true, sticky: true, icon: 'send', action: { label: 'Cancel', run: () => { cancelled = true; xhr?.abort() } } })
   let done = 0
@@ -709,7 +846,7 @@ async function upload (files) {
     try {
       await new Promise((ok, fail) => {
         xhr = new XMLHttpRequest()
-        xhr.open('PUT', `/api/a/${id}/upload?folder=${encodeURIComponent(folder)}&name=${encodeURIComponent(f.name)}`)
+        xhr.open('PUT', `/api/a/${id}/upload?${folder ? `folder=${encodeURIComponent(folder)}&` : ''}name=${encodeURIComponent(f.name)}`)
         xhr.upload.onprogress = e => t.progress((n + e.loaded / e.total) / files.length)
         xhr.onload = () => xhr.status < 300 ? ok() : fail(new Error(JSON.parse(xhr.responseText || '{}').error || xhr.statusText))
         xhr.onerror = () => fail(new Error('The connection dropped.'))
@@ -725,7 +862,7 @@ async function upload (files) {
     toast(done === 1 && files.length === 1 ? `Uploaded “${files[0].name}” to ${where}` : `Uploaded ${done} of ${files.length} files to ${where}`, { icon: 'check' })
     S.wink[id] = true; renderSidebar(); setTimeout(() => { delete S.wink[id]; renderSidebar() }, 1600)
   }
-  if (S.sel === id && S.folder === folder) renderMain()
+  if (S.sel === id && (S.folder === folder || !folder)) renderMain()
   refreshQuota(id)
 }
 
@@ -832,7 +969,7 @@ async function removeAccount (a) {
     delete S.routes[a.id]; delete S.quotas[a.id]
     if (S.sel === a.id) S.sel = null
     await loadAccounts()
-    if (!S.sel && S.accounts.length) select(S.accounts[0].id); else renderMain()
+    renderMain()
     toast(`Removed ${a.label}`, { icon: 'trash' })
   } catch (e) { toast(e.message, { bad: true }) }
 }
