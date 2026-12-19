@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { createApp } from '../src/app.js'
 import { deriveKey } from '../src/crypto.js'
 import { openDb } from '../src/db.js'
+import { Readable } from 'node:stream'
 
 function fakeStorage () {
   const mk = (nodeId, name, directory, parent) => {
@@ -14,11 +15,13 @@ function fakeStorage () {
   const trash = mk('trash', 'Rubbish', true)
   const docs = mk('d1', 'docs', true, root)
   const file = mk('f1', 'a.txt', false, root)
+  const page = mk('f2', 'x.html', false, root)
+  for (const f of [file, page]) f.download = (o = {}) => Readable.from([Buffer.from('abc').subarray(o.start || 0, o.end == null ? undefined : o.end + 1)])
   file.shareURL = 'https://mega.nz/file/x#y'
   file.rename = async n => { file.name = n }
   file.delete = async permanent => { file.deleted = permanent ? 'forever' : 'bin' }
   docs.mkdir = async name => mk('d2', name, true, docs)
-  return { root, trash, files: { root, trash, d1: docs, f1: file }, api: { close () {} } }
+  return { root, trash, files: { root, trash, d1: docs, f1: file, f2: page }, api: { close () {} } }
 }
 
 async function start (t, login) {
@@ -27,11 +30,13 @@ async function start (t, login) {
   t.after(() => server.close())
   const base = `http://127.0.0.1:${server.address().port}`
   let cookie = ''
-  const call = async (method, path, body, { json = true } = {}) => {
-    const r = await fetch(base + path, { method, headers: { cookie, ...(json && method !== 'GET' ? { 'content-type': 'application/json' } : {}) }, body: method === 'GET' ? undefined : JSON.stringify(body || {}) })
+  const call = async (method, path, body, { json = true, headers = {} } = {}) => {
+    const r = await fetch(base + path, { method, headers: { cookie, ...headers, ...(json && method !== 'GET' ? { 'content-type': 'application/json' } : {}) }, body: method === 'GET' ? undefined : JSON.stringify(body || {}) })
     const set = r.headers.get('set-cookie')
     if (set) cookie = set.split(';')[0]
-    return { status: r.status, json: await r.json().catch(() => null) }
+    const text = await r.text()
+    let parsed = null; try { parsed = JSON.parse(text) } catch {}
+    return { status: r.status, json: parsed, text, headers: r.headers }
   }
   return { call, base, clearCookie: () => { cookie = '' } }
 }
@@ -105,9 +110,21 @@ test('file routes', async t => {
   const { json: { id } } = await call('POST', '/api/accounts', { email: 'm@x.io', password: 'p' })
 
   const list = (await call('GET', `/api/a/${id}/list`)).json
-  assert.deepEqual(list.items.map(i => [i.name, i.shared]), [['docs', false], ['a.txt', true]]) // folders first
+  assert.deepEqual(list.items.map(i => [i.name, i.shared]), [['docs', false], ['a.txt', true], ['x.html', false]]) // folders first
   assert.deepEqual(list.path, [{ id: 'root', name: 'Cloud drive' }])
   assert.equal(list.trash, 'trash')
+
+  // preview: allowlisted types inline with ranges; anything else stays a sandboxed download
+  const dl = await call('GET', `/api/a/${id}/download?node=f1`)
+  assert.equal(dl.headers.get('content-type'), 'application/octet-stream'); assert.match(dl.headers.get('content-disposition'), /^attachment/)
+  const pv = await call('GET', `/api/a/${id}/download?node=f1&inline=1`)
+  assert.equal(pv.text, 'abc'); assert.match(pv.headers.get('content-type'), /^text\/plain/); assert.match(pv.headers.get('content-security-policy'), /sandbox/)
+  const part = await call('GET', `/api/a/${id}/download?node=f1&inline=1`, null, { headers: { range: 'bytes=1-' } })
+  assert.equal(part.status, 206); assert.equal(part.text, 'bc'); assert.equal(part.headers.get('content-range'), 'bytes 1-2/3')
+  assert.equal((await call('GET', `/api/a/${id}/download?node=f1&inline=1`, null, { headers: { range: 'bytes=-1' } })).text, 'c')
+  assert.equal((await call('GET', `/api/a/${id}/download?node=f1&inline=1`, null, { headers: { range: 'bytes=5-' } })).status, 416)
+  const html = await call('GET', `/api/a/${id}/download?node=f2&inline=1`)
+  assert.equal(html.headers.get('content-type'), 'application/octet-stream'); assert.match(html.headers.get('content-disposition'), /^attachment/)
 
   assert.equal((await call('GET', `/api/a/${id}/list?folder=f1`)).status, 400)
   assert.equal((await call('GET', `/api/a/${id}/list?folder=nope`)).status, 404)
