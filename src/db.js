@@ -14,5 +14,9 @@ export function openDb (path) {
     proxy text
   );
   create table if not exists settings (key text primary key, value text not null)`)
+  // added after v0.1: per-account look (keycap colour, avatar seed)
+  const cols = db.prepare('pragma table_info(accounts)').all().map(c => c.name)
+  if (!cols.includes('color')) db.exec('alter table accounts add column color text')
+  if (!cols.includes('seed')) db.exec('alter table accounts add column seed text')
   return db
 }

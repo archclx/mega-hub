@@ -87,7 +87,7 @@ test('add account signs in first, asks for 2FA, hides proxy creds', async t => {
   const accts = (await call('GET', '/api/accounts')).json
   assert.equal(accts[0].label, 'tfa') // label defaults to the email name
   const acct = accts.find(a => a.id === id)
-  assert.deepEqual(acct, { id, label: 'Media', email: 'm@x.io', proxy: { scheme: 'socks5h', host: 'h:1080' }, connected: true })
+  assert.deepEqual(acct, { id, label: 'Media', email: 'm@x.io', proxy: { scheme: 'socks5h', host: 'h:1080' }, color: null, seed: null, connected: true })
   assert.ok(!JSON.stringify(accts).includes('u:p'))
 
   // changing the proxy drops the live session so the next login uses it
