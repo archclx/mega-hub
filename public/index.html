@@ -94,12 +94,12 @@ aside { display: flex; flex-direction: column; gap: 10px; min-width: 0; overflow
 .allrow .who { display: grid; gap: 2px; min-width: 0 }
 .allrow b { font-size: 15px; letter-spacing: -.01em }
 .allrow small { font-size: 11.5px; color: var(--muted) }
-.drives { flex: 1; overflow: auto; padding: 4px 24px 24px; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; align-content: start }
-.drive { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; align-items: center; padding: 18px; border-radius: 22px; background: var(--tile); border: 0; text-align: left; cursor: pointer; color: var(--ink); transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) }
+.drives { flex: none; padding: 4px 24px 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px }
+.drive { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; align-items: center; padding: 12px 14px; border-radius: 22px; background: var(--tile); border: 0; text-align: left; cursor: pointer; color: var(--ink); transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) }
 .drive:hover { box-shadow: inset 0 0 0 1px var(--rule); transform: translateY(-1px) }
 .drive.over { box-shadow: inset 0 0 0 2px var(--ink) }
 .drive .avatar { grid-row: span 2; margin: 2px }
-.drive .name { font: 900 19px/1.1 var(--font-display); letter-spacing: -.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.drive .name { font: 900 16px/1.1 var(--font-display); letter-spacing: -.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .drive .route, .drive .meter { grid-column: 1 / -1 }
 .drive .route { grid-column: 2 }
 .drive .track { background: var(--card) }
@@ -129,7 +129,7 @@ main { background: var(--card); border-radius: var(--r-card); box-shadow: var(--
 .list { flex: 1; overflow: auto; outline: none; padding: 0 12px 16px }
 table { width: 100%; border-collapse: separate; border-spacing: 0 2px; table-layout: fixed }
 thead th { position: sticky; top: 0; z-index: 1; background: var(--card); text-align: left; font-weight: 600; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); padding: 8px 12px }
-th.c-date, td.c-date { width: 190px } th.c-size, td.c-size { width: 100px; text-align: right } th.c-act, td.c-act { width: 52px; padding: 0 8px; text-overflow: clip }
+th.c-date, td.c-date { width: 190px } th.c-acct, td.c-acct { width: 170px; white-space: nowrap } td.c-acct .avatar { vertical-align: middle; margin-right: 8px } th.c-size, td.c-size { width: 100px; text-align: right } th.c-act, td.c-act { width: 52px; padding: 0 8px; text-overflow: clip }
 tbody tr { height: 44px; cursor: default }
 tbody td { padding: 0 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: background var(--dur-fast) }
 tbody td:first-child { border-radius: 12px 0 0 12px } tbody td:last-child { border-radius: 0 12px 12px 0 }
@@ -215,7 +215,7 @@ dialog::backdrop { background: var(--backdrop) }
   #app, #app.nosidebar { grid-template-columns: 1fr; padding: 8px }
   aside { position: fixed; inset: 0 auto 0 0; width: 300px; z-index: 20; background: var(--page); padding: 12px; box-shadow: var(--shadow-lift) }
   #app:not(.sidebar-open) aside { display: none }
-  th.c-date, td.c-date { display: none }
+  th.c-date, td.c-date, th.c-acct, td.c-acct { display: none }
   .head { padding: 16px 16px 10px }
   .title { font-size: 24px }
 }
@@ -411,7 +411,7 @@ async function loadAccounts () {
 async function refreshQuota (id) { try { S.quotas[id] = await api('GET', `/api/a/${id}/quota`); renderSidebar(); if (S.sel === null) repaintAll() } catch {} }
 // the All accounts grid shows quotas too; batch the repaints when several land at once
 let allFrame = 0
-const repaintAll = () => { cancelAnimationFrame(allFrame); allFrame = requestAnimationFrame(() => { if (S.sel === null) renderMain() }) }
+const repaintAll = () => { cancelAnimationFrame(allFrame); allFrame = requestAnimationFrame(() => { const d = document.querySelector('main .drives'); if (S.sel === null && d && S.allTiles) { d.replaceChildren(...S.allTiles()); document.querySelector('main .all-sum').textContent = allSummary() } }) }
 const freeOf = id => { const q = S.quotas[id]; return q ? Math.max(0, q.total - q.used) : null }
 async function checkRoute (id) {
   S.routes[id] = { state: 'checking' }; renderSidebar()
@@ -561,11 +561,15 @@ async function renderMain () {
   }
 }
 
-function renderAll (main) {
+function allSummary () {
   const known = S.accounts.map(a => S.quotas[a.id]).filter(Boolean)
   const free = known.reduce((n, q) => n + Math.max(0, q.total - q.used), 0), total = known.reduce((n, q) => n + q.total, 0)
+  return known.length ? `${S.accounts.length} accounts · ${fmtSize(free)} free of ${fmtSize(total)}` : `${S.accounts.length} accounts`
+}
+
+async function renderAll (main) {
   const fileInput = h('input', { type: 'file', multiple: true, hidden: true, onchange: () => { const f = [...fileInput.files]; fileInput.value = ''; if (f.length) pickAndUpload(f) } })
-  const tiles = S.accounts.map(a => {
+  const tiles = () => S.accounts.map(a => {
     const q = S.quotas[a.id], face = faceOf(a), [rt, rtitle, rcls] = routeText(a)
     const pct = q ? Math.min(100, q.used / q.total * 100) : 0
     const tile = h('button', { class: 'drive', type: 'button', 'aria-label': `Open ${a.label}, ${FACE_TEXT[face]}`, 'data-ui-sound': 'press', onclick: () => select(a.id),
@@ -584,9 +588,10 @@ function renderAll (main) {
     return tile
   })
   main.replaceChildren(
-    header(null, { title: 'All accounts', crumbs: [h('span', { text: known.length ? `${S.accounts.length} accounts · ${fmtSize(free)} free of ${fmtSize(total)}` : `${S.accounts.length} accounts` })],
+    header(null, { title: 'All accounts', crumbs: [h('span', { class: 'all-sum', text: allSummary() })],
       actions: [h('button', { class: 'btn primary', type: 'button', 'data-motion': 'send', onclick: () => fileInput.click() }, raw(T.icon('send', { size: 18, motion: false })), 'Upload'), fileInput] }),
-    h('div', { class: 'drives' }, tiles),
+    h('div', { class: 'drives' }, tiles()),
+    h('div', { class: 'list', 'aria-busy': 'true' }),
     h('div', { class: 'drop' }, avatar('#ff8a1f', 'mega-hub', 'wink', 72), h('span', { text: 'Drop to choose an account' }), h('span', { class: 'hint', style: 'font:500 13px var(--font-ui)', text: 'or drop straight onto one' })))
   let depth = 0
   main.ondragenter = e => { if (e.dataTransfer.types.includes('Files')) { if (!depth++) sound('pop', main); main.classList.add('dragging') } }
@@ -594,6 +599,18 @@ function renderAll (main) {
   main.ondragover = e => e.preventDefault()
   main.ondrop = e => { e.preventDefault(); depth = 0; main.classList.remove('dragging'); if (e.dataTransfer.files.length) pickAndUpload([...e.dataTransfer.files]) }
   for (const a of S.accounts) if (a.connected && !S.quotas[a.id]) refreshQuota(a.id)
+  S.allTiles = tiles
+
+  // every connected account's Cloud drive in one list; each row keeps its account
+  const live = S.accounts.filter(a => a.connected)
+  const lists = await Promise.all(live.map(a => api('GET', `/api/a/${a.id}/list`).then(d => d.items.map(it => ({ ...it, acc: a.id })), () => [])))
+  if (S.sel !== null || !main.isConnected) return
+  const items = lists.flat().sort((x, y) => (y.dir - x.dir) || x.name.localeCompare(y.name))
+  S.data = { items, path: [{ name: 'All accounts' }], merged: true }; S.folder = null
+  if (S.cursor >= items.length) S.cursor = items.length - 1
+  main.querySelector('.list').replaceWith(items.length ? fileTable(S.data, false) : h('div', { class: 'empty' },
+    h('h2', { text: live.length ? 'Nothing here yet' : 'No account is connected' }),
+    h('p', { text: live.length ? 'Drop files anywhere on this card, or click Upload.' : 'Open an account to connect it.' })))
 }
 
 // at the top level there's no folder to decide the account, so ask once
@@ -683,14 +700,15 @@ function renderConnect (main, a) {
 }
 
 function fileTable (data, inTrash) {
-  const a = acct(), color = colorOf(a)
+  const of = it => it.acc ? S.accounts.find(x => x.id === it.acc) : acct()
   const rows = data.items.map((it, i) => h('tr', { 'aria-selected': String(i === S.cursor), 'data-i': i,
     onclick: () => setCursor(i),
     ondblclick: () => open(it),
     oncontextmenu: e => { e.preventDefault(); setCursor(i); menu(e.clientX, e.clientY, itemMenu(it, inTrash)) } },
-    h('td', { class: 'c-name' }, it.dir ? h('span', { style: `color:${color};display:inline-flex` }, ico('folder')) : ico('file', 'muted'),
+    h('td', { class: 'c-name' }, it.dir ? h('span', { style: `color:${colorOf(of(it))};display:inline-flex` }, ico('folder')) : ico('file', 'muted'),
       h('span', { class: 'nm', text: it.name }),
       it.shared && h('span', { class: 'shared', title: 'Anyone with the link can open this' }, ico('link'), 'Link')),
+    data.merged && h('td', { class: 'c-acct muted' }, avatar(colorOf(of(it)), of(it).label, faceOf(of(it)), 22), of(it).label),
     h('td', { class: 'c-date muted', text: fmtDate(it.mtime) }),
     h('td', { class: 'c-size muted', text: it.dir ? '—' : fmtSize(it.size) }),
     h('td', { class: 'c-act' }, h('button', { class: 'btn icon sm', type: 'button', 'aria-label': `Actions for ${it.name}`, onclick: e => { e.stopPropagation(); setCursor(i); menuAt(e.currentTarget, itemMenu(it, inTrash)) } }, ico('more')))))
@@ -709,11 +727,14 @@ function fileTable (data, inTrash) {
       else if (e.key === 'Backspace' && data.path.length > 1) { e.preventDefault(); sound('paper'); go(data.path.at(-2).id) }
       else if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { const r = list.querySelector('[aria-selected="true"]'); if (r && it) { e.preventDefault(); menuAt(r.querySelector('.c-act button'), itemMenu(it, inTrash)) } }
     } },
-    h('table', {}, h('thead', {}, h('tr', {}, h('th', { text: 'Name' }), h('th', { class: 'c-date', text: 'Modified' }), h('th', { class: 'c-size', text: 'Size' }), h('th', { class: 'c-act' }, h('span', { class: 'sr', text: 'Actions' })))),
+    h('table', {}, h('thead', {}, h('tr', {}, h('th', { text: 'Name' }), data.merged && h('th', { class: 'c-acct', text: 'Account' }), h('th', { class: 'c-date', text: 'Modified' }), h('th', { class: 'c-size', text: 'Size' }), h('th', { class: 'c-act' }, h('span', { class: 'sr', text: 'Actions' })))),
       h('tbody', {}, rows)))
   queueMicrotask(() => list.focus({ preventScroll: true }))
   return list
 }
+
+// merged rows carry their account; inside an account it's the selected one
+const aid = it => it.acc ?? S.sel
 
 function setCursor (i) {
   S.cursor = i
@@ -722,21 +743,21 @@ function setCursor (i) {
 }
 
 function open (it) {
-  if (it.dir) { sound('paper'); return go(it.id) }
-  const link = h('a', { href: `/api/a/${S.sel}/download?node=${encodeURIComponent(it.id)}`, download: it.name })
+  if (it.dir) { sound('paper'); if (it.acc) { S.sel = it.acc; S.data = null; renderSidebar() } return go(it.id) }
+  const link = h('a', { href: `/api/a/${aid(it)}/download?node=${encodeURIComponent(it.id)}`, download: it.name })
   document.body.append(link); link.click(); link.remove()
   toast(`Downloading “${it.name}”…`, { icon: 'send' })
 }
 
 const itemMenu = (it, inTrash) => inTrash ? [
-  { label: 'Put back in Cloud drive', icon: 'check', run: () => act(() => api('POST', `/api/a/${S.sel}/move`, { node: it.id, target: null }), `Put back “${it.name}”`) },
+  { label: 'Put back in Cloud drive', icon: 'check', run: () => act(() => api('POST', `/api/a/${aid(it)}/move`, { node: it.id, target: null }), `Put back “${it.name}”`) },
   '-',
   { label: 'Delete for good…', icon: 'trash', danger: true, run: () => deleteForever(it) }
 ] : [
   { label: it.dir ? 'Open' : 'Download', icon: it.dir ? 'mail' : 'send', run: () => open(it) },
   '-',
   { label: it.shared ? 'Copy link' : 'Create & copy link', icon: 'key', run: () => copyLink(it) },
-  it.shared && { label: 'Remove link', icon: 'lock', run: () => act(() => api('POST', `/api/a/${S.sel}/unlink`, { node: it.id }), 'Link removed. The old link no longer opens it.') },
+  it.shared && { label: 'Remove link', icon: 'lock', run: () => act(() => api('POST', `/api/a/${aid(it)}/unlink`, { node: it.id }), 'Link removed. The old link no longer opens it.') },
   '-',
   { label: 'Rename', icon: 'star', run: () => rename(it) },
   { label: 'Move to…', icon: 'rocket', run: () => moveTo(it) },
@@ -758,7 +779,7 @@ async function copyLink (it) {
 }
 
 async function toBin (it) {
-  const from = S.folder, id = S.sel
+  const from = it.acc ? null : S.folder, id = aid(it)
   try {
     await api('POST', `/api/a/${id}/delete`, { node: it.id })
     renderMain(); refreshQuota(id)
@@ -768,7 +789,7 @@ async function toBin (it) {
 
 async function deleteForever (it) {
   if (!await confirmSheet({ title: `Delete “${it.name}” for good?`, text: 'This can’t be undone. MEGA removes it permanently.', confirm: 'Delete', danger: true })) return
-  act(() => api('POST', `/api/a/${S.sel}/delete`, { node: it.id, permanent: true }), `Deleted “${it.name}”`, 'trash').then(() => refreshQuota(S.sel))
+  act(() => api('POST', `/api/a/${aid(it)}/delete`, { node: it.id, permanent: true }), `Deleted “${it.name}”`, 'trash').then(() => refreshQuota(aid(it)))
 }
 
 function rename (it) {
@@ -781,7 +802,7 @@ function rename (it) {
     const v = input.value.trim()
     if (!save || !v || v === it.name) return renderMain()
     if (v.includes('/')) { toast('Names can’t contain “/”.', { bad: true }); return renderMain() }
-    act(() => api('POST', `/api/a/${S.sel}/rename`, { node: it.id, name: v }), `Renamed to “${v}”`, 'star')
+    act(() => api('POST', `/api/a/${aid(it)}/rename`, { node: it.id, name: v }), `Renamed to “${v}”`, 'star')
   }
   input.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') finish(true); if (e.key === 'Escape') finish(false) }
   input.onblur = () => finish(true)
@@ -794,7 +815,7 @@ function rename (it) {
 
 async function moveTo (it) {
   let folders
-  try { folders = await api('GET', `/api/a/${S.sel}/folders`) } catch (e) { return toast(e.message, { bad: true }) }
+  try { folders = await api('GET', `/api/a/${aid(it)}/folders`) } catch (e) { return toast(e.message, { bad: true }) }
   const own = folders.find(f => f.id === it.id)?.path
   folders = folders.filter(f => f.id !== S.folder && !(own && f.path.startsWith(own)))
   if (!folders.length) return toast('There’s no other folder to move this to. Make one first.', { bad: true })
@@ -804,7 +825,7 @@ async function moveTo (it) {
       e.preventDefault()
       const t = new FormData(e.target).get('target')
       if (!t) { err.textContent = 'Choose a folder.'; return }
-      try { await api('POST', `/api/a/${S.sel}/move`, { node: it.id, target: t }); close(); toast(`Moved “${it.name}”`, { icon: 'rocket' }); renderMain() }
+      try { await api('POST', `/api/a/${aid(it)}/move`, { node: it.id, target: t }); close(); toast(`Moved “${it.name}”`, { icon: 'rocket' }); renderMain() }
       catch (x) { err.textContent = x.message }
     } },
       h('div', { class: 'top' }, h('div', {}, h('h2', { text: `Move “${it.name}”` }), h('p', { class: 'lede', text: 'Pick a folder in this account.' }))),
@@ -862,7 +883,7 @@ async function uploadTo (id, folder, where, files) {
     toast(done === 1 && files.length === 1 ? `Uploaded “${files[0].name}” to ${where}` : `Uploaded ${done} of ${files.length} files to ${where}`, { icon: 'check' })
     S.wink[id] = true; renderSidebar(); setTimeout(() => { delete S.wink[id]; renderSidebar() }, 1600)
   }
-  if (S.sel === id && (S.folder === folder || !folder)) renderMain()
+  if ((S.sel === id && (S.folder === folder || !folder)) || (S.sel === null && !folder)) renderMain()
   refreshQuota(id)
 }
 
