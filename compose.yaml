@@ -2,12 +2,16 @@ services:
   mega-hub:
     build: .
     init: true # node as PID 1 ignores SIGTERM
-    env_file: .env
+    env_file:
+      - path: .env
+        required: false
     environment:
       HOST: 0.0.0.0
       DB_PATH: /data/hub.db
     ports:
       - "127.0.0.1:8787:8787" # loopback only; put a TLS reverse proxy / VPN in front before exposing
     volumes:
-      - ./data:/data
+      - hub-data:/data
     restart: unless-stopped
+volumes:
+  hub-data:
