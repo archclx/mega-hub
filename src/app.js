@@ -291,7 +291,7 @@ export function createApp ({ db, key, login = megaLogin }) {
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x')
     if (req.method === 'GET' && url.pathname === '/') {
-      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' })
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer', 'cache-control': 'no-store' })
       return res.end(readFileSync(INDEX))
     }
     if (req.method === 'GET' && ASSETS[url.pathname]) {
