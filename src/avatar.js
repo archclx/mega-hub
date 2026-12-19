@@ -3,7 +3,7 @@ import pixelbot from '@dicebear/styles/pixelbot.json' with { type: 'json' }
 
 const style = new Style(pixelbot)
 
-// the bot's expression is the account's state; eyes and glow colour come from the seed (identity)
+// the label picks the bot (eyes, glow colour); the expression is the account's state
 export const MOODS = {
   smile: { mouthVariant: 'smile' },
   focus: { mouthVariant: 'open' },
