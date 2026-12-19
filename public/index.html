@@ -67,8 +67,7 @@ aside { display: flex; flex-direction: column; gap: 10px; min-width: 0; overflow
 .acct:hover { box-shadow: var(--shadow-card), inset 0 0 0 1px var(--rule) }
 .acct.sel { box-shadow: inset 0 0 0 2px var(--ink) }
 .acct .cap { grid-row: span 3; width: 52px; height: 52px; display: grid; place-items: center }
-.acct .cap svg { display: block; transition: transform var(--dur) var(--ease-spring) }
-.acct:active .cap svg { transform: translateY(2px) scale(.97) }
+.acct .cap svg { display: block }
 .acct-name { font-weight: 700; font-size: 15px; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; align-self: end }
 .acct-more { grid-row: 1; grid-column: 3; opacity: 0 } .acct:hover .acct-more, .acct.sel .acct-more, .acct-more:focus-visible { opacity: 1 }
 .route { grid-column: 2 / 4; display: flex; align-items: center; gap: 6px; font: 11.5px/1.3 var(--mono); color: var(--muted); min-width: 0 }
@@ -80,6 +79,16 @@ aside { display: flex; flex-direction: column; gap: 10px; min-width: 0; overflow
 .add { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 22px; border: 1.5px dashed var(--rule); background: transparent; cursor: pointer; text-align: left; width: 100%; color: var(--muted); font-weight: 600 }
 .add:hover { border-color: var(--muted); color: var(--ink) }
 .add .cap { width: 52px; height: 52px; display: grid; place-items: center }
+
+/* keycap with a pixelbot screen set into its top face (top face is x13 y10 74x72 in the cap's 100-unit box) */
+.botcap { position: relative; display: inline-grid; flex: none }
+.botcap img, .botcap .glass { position: absolute; left: 20%; top: 15%; width: 60%; height: 60%; border-radius: 14% }
+.botcap img { box-shadow: 0 0 0 1.5px rgba(0,0,0,.35), inset 0 0 0 1px rgba(255,255,255,.1); background: #0b0f17 }
+.botcap .glass { background: linear-gradient(160deg, rgba(255,255,255,.22), rgba(255,255,255,0) 42%); pointer-events: none }
+.acct:active .botcap { transform: translateY(2px) scale(.97); transition: transform var(--dur) var(--ease-spring) }
+.look { display: flex; align-items: center; gap: 16px; margin-bottom: 18px }
+.look .who { flex: 1; min-width: 0 }
+.look .btn { margin-top: 8px }
 
 main { background: var(--card); border-radius: var(--r-card); box-shadow: var(--shadow-card); display: flex; flex-direction: column; min-width: 0; position: relative; overflow: hidden }
 .head { display: flex; align-items: flex-end; gap: 10px; padding: 22px 24px 14px; flex-wrap: wrap }
@@ -119,7 +128,7 @@ td.c-act .btn { opacity: 0; color: inherit; background: transparent; box-shadow:
 main.dragging .drop { display: grid }
 
 /* sheets */
-dialog { border: 0; border-radius: var(--r-card); padding: 0; width: min(460px, calc(100vw - 32px)); background: var(--card); color: var(--ink); box-shadow: var(--shadow-lift) }
+dialog { border: 0; border-radius: var(--r-card); padding: 0; width: min(460px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; overscroll-behavior: contain; background: var(--card); color: var(--ink); box-shadow: var(--shadow-lift) }
 dialog::backdrop { background: var(--backdrop) }
 .sheet { padding: 26px }
 .sheet .top { display: flex; align-items: center; gap: 14px; margin-bottom: 18px }
@@ -214,6 +223,16 @@ const ico = (name, cls = '') => {
 const raw = (html, cls) => { const e = document.createElement('span'); if (cls) e.className = cls; e.style.display = 'inline-flex'; e.innerHTML = html; return e }
 const tIcon = (name, size = 18, o = {}) => raw(T.icon(name, { size, ...o }))
 const cap = (color, face, size = 52, legend) => raw(T.keycap({ color, face, size, legend }), 'cap')
+// an account's keycap: its colour is the bezel, its pixelbot (seeded, server-rendered) is the screen, the bot's expression is the state
+const avatarUrl = (seed, mood) => `/api/avatar?seed=${encodeURIComponent(seed)}&mood=${mood}`
+function botCap (color, seed, mood, size = 52) {
+  const el = raw(T.keycap({ color, face: 'none', size }), 'cap botcap')
+  el.style.width = el.style.height = `${size}px`
+  el.append(h('img', { src: avatarUrl(seed, mood), alt: '', draggable: 'false' }), h('span', { class: 'glass' }))
+  el.set = (c, sd, m) => { el.querySelector('svg').outerHTML = T.keycap({ color: c, face: 'none', size }); el.querySelector('img').src = avatarUrl(sd, m) }
+  return el
+}
+const randomSeed = () => [...crypto.getRandomValues(new Uint8Array(6))].map(b => b.toString(36).padStart(2, '0')).join('').slice(0, 10)
 
 function h (tag, attrs = {}, ...kids) {
   const e = document.createElement(tag)
@@ -232,9 +251,10 @@ const fmtSize = n => { const u = ['bytes', 'KB', 'MB', 'GB', 'TB']; let i = 0; w
 const fmtDate = s => s ? new Date(s * 1000).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '—'
 const sound = (name, el) => T.ui(name, el || document.body)
 
-// account colours: one keycap ramp each. shortcut: stored per browser in localStorage, move to the db if the hub ever has several users.
+// account colours: one keycap ramp each, saved with the account
 const PALETTE = [['Tangerine', '#ff8a1f'], ['Tidal', '#0ea5e9'], ['Rosin', '#e11d48'], ['Sprig', '#84cc16'], ['Grape', '#8b5cf6'], ['Lagoon', '#14b8a6'], ['Amber', '#f59e0b'], ['Slate', '#64748b']]
-const colorOf = a => localStorage.getItem(`hub.color.${a.id}`) || PALETTE[(a.id - 1) % PALETTE.length][1]
+const colorOf = a => a.color || PALETTE[(a.id - 1) % PALETTE.length][1]
+const seedOf = a => a.seed || a.email
 
 async function api (method, path, body) {
   const r = await fetch(path, { method, headers: method === 'GET' ? {} : { 'content-type': 'application/json' }, body: method === 'GET' ? undefined : JSON.stringify(body || {}) })
@@ -405,7 +425,7 @@ function acctCard (a) {
     onclick: () => { sound('tick', card); select(a.id) },
     onkeydown: e => { if (e.target === card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); sound('tick', card); select(a.id) } },
     oncontextmenu: e => { e.preventDefault(); menu(e.clientX, e.clientY, acctMenu(a)) } },
-    cap(color, face, 52),
+    botCap(color, seedOf(a), face, 52),
     h('span', { class: 'acct-name', text: a.label }), more,
     h('div', { class: 'route ' + rcls, title: rtitle }, h('span', { text: rt })),
     h('div', { class: 'meter' },
@@ -457,7 +477,7 @@ async function renderMain () {
   try { data = await api('GET', `/api/a/${a.id}/list${S.folder ? `?folder=${encodeURIComponent(S.folder)}` : ''}`) }
   catch (e) {
     if (e.message.includes('not connected')) { a.connected = false; return renderConnect(main, a) }
-    return main.replaceChildren(header(a, { title: a.label }), h('div', { class: 'empty' }, cap(colorOf(a), 'dead', 80), h('h2', { text: 'Couldn’t load this folder' }), h('p', { text: e.message }), btn({ class: 'btn', text: 'Try again', onclick: renderMain })))
+    return main.replaceChildren(header(a, { title: a.label }), h('div', { class: 'empty' }, botCap(colorOf(a), seedOf(a), 'dead', 80), h('h2', { text: 'Couldn’t load this folder' }), h('p', { text: e.message }), btn({ class: 'btn', text: 'Try again', onclick: renderMain })))
   }
   if (acct() !== a) return
   S.data = data; S.folder = data.folder
@@ -476,11 +496,11 @@ async function renderMain () {
     h('button', { class: 'btn primary', type: 'button', 'data-motion': 'send', onclick: () => fileInput.click() }, raw(T.icon('send', { size: 18, motion: false })), 'Upload'), fileInput]
 
   const body = data.items.length ? fileTable(data, inTrash) : h('div', { class: 'empty' },
-    cap(colorOf(a), inTrash ? 'flat' : 'smile', 80),
+    botCap(colorOf(a), seedOf(a), inTrash ? 'sleep' : 'smile', 80),
     h('h2', { text: inTrash ? 'Rubbish bin is empty' : 'Nothing here yet' }),
     h('p', { text: inTrash ? 'Things you move to the bin wait here until you delete them for good.' : 'Drop files anywhere on this card, or click Upload.' }))
   main.replaceChildren(header(a, { crumbs, title: data.path.at(-1).name, seg, actions }), body,
-    h('div', { class: 'drop' }, cap(colorOf(a), 'wow', 72), h('span', { text: `Drop to upload to ${data.path.at(-1).name}` })))
+    h('div', { class: 'drop' }, botCap(colorOf(a), seedOf(a), 'wink', 72), h('span', { text: `Drop to upload to ${data.path.at(-1).name}` })))
 
   if (!inTrash) {
     let depth = 0
@@ -512,7 +532,7 @@ function renderConnect (main, a) {
     }
   }
   const paint = () => main.replaceChildren(header(a, { title: a.label }), h('div', { class: 'empty' },
-    cap(colorOf(a), faceOf(a), 96),
+    botCap(colorOf(a), seedOf(a), faceOf(a), 96),
     h('h2', { text: S.connecting[a.id] ? `Waking ${a.label}…` : `Connect ${a.label}` }),
     h('p', { text: `${a.email}${a.proxy ? ` · via ${a.proxy.scheme}://${a.proxy.host}` : ' · direct connection'}` }),
     h('form', { onsubmit: e => { e.preventDefault(); connect() }, style: 'display:grid;gap:12px;justify-items:center;margin-top:8px' },
@@ -715,43 +735,50 @@ function swatches (current, onpick) {
 
 function addAccount () {
   const nextId = Math.max(0, ...S.accounts.map(a => a.id)) + 1
-  let color = PALETTE[(nextId - 1) % PALETTE.length][1]
+  let color = PALETTE[(nextId - 1) % PALETTE.length][1], custom = null, mood = 'sleep'
   sheet(close => {
     const f = {
-      label: h('input', { id: 'a-label', placeholder: 'Media', autofocus: true }),
-      email: h('input', { id: 'a-email', type: 'email', required: true, autocomplete: 'off', placeholder: 'name@example.com' }),
+      label: h('input', { id: 'a-label', placeholder: 'Media' }),
+      email: h('input', { id: 'a-email', type: 'email', required: true, autocomplete: 'off', placeholder: 'name@example.com', autofocus: true }),
       password: h('input', { id: 'a-pass', type: 'password', required: true, autocomplete: 'new-password' }),
       proxy: h('input', { id: 'a-proxy', class: 'mono', placeholder: 'socks5h://user:pass@host:1080', autocomplete: 'off', spellcheck: 'false' }),
       code: h('input', { id: 'a-code', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 6, placeholder: '123456' })
     }
-    const preview = cap(color, 'sleep', 64)
-    const setFace = face => { preview.innerHTML = T.keycap({ color, face, size: 64 }) }
+    // the bot is seeded by the email until you shuffle it, so it changes as you type
+    const seed = () => custom || f.email.value.trim().toLowerCase() || 'mega-hub'
+    const bot = botCap(color, seed(), mood, 72)
+    let t = 0
+    const repaint = (m = mood) => { mood = m; clearTimeout(t); t = setTimeout(() => bot.set(color, seed(), mood), 120) }
     const codeField = h('div', { class: 'field', hidden: true }, h('label', { for: 'a-code', text: 'Two-factor code' }), f.code, h('span', { class: 'hint', text: 'From your authenticator app.' }))
     const err = h('p', { class: 'err', role: 'alert' })
     const status = h('p', { class: 'status', 'aria-live': 'polite' })
     const go = h('button', { class: 'btn primary', text: 'Sign in & add', 'data-ui-sound': 'press' })
+    const shuffle = h('button', { class: 'btn sm', type: 'button', text: 'Shuffle bot', onclick: () => { custom = randomSeed(); sound('pop', shuffle); repaint(f.email.value ? 'smile' : 'wink') } })
     f.proxy.oninput = () => f.proxy.setCustomValidity(proxyOk(f.proxy.value) ? '' : 'Start with socks5h://, socks5://, http:// or https://')
-    f.email.oninput = () => setFace(f.email.value ? 'focus' : 'sleep')
+    f.email.oninput = () => { repaint(f.email.value ? 'smile' : 'sleep'); f.label.placeholder = f.email.value.split('@')[0] || 'Media' }
     return h('form', { class: 'sheet', onsubmit: async e => {
-      e.preventDefault(); err.textContent = ''; go.disabled = true; setFace('focus')
+      e.preventDefault(); err.textContent = ''; go.disabled = true; repaint('focus')
       status.replaceChildren(h('span', { class: 'spin' }), f.proxy.value.trim() ? 'Signing in to MEGA through the proxy…' : 'Signing in to MEGA…')
       try {
-        const { id } = await api('POST', '/api/accounts', Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.value])))
-        localStorage.setItem(`hub.color.${id}`, color)
-        setFace('smile'); sound('success', go)
+        const body = Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.value]))
+        const { id } = await api('POST', '/api/accounts', { ...body, color, seed: custom || undefined })
+        repaint('wink'); sound('success', go)
         close(); await loadAccounts(); select(id); checkRoute(id)
         toast(`Added ${S.accounts.find(a => a.id === id)?.label}`, { icon: 'check' })
       } catch (x) {
         status.textContent = ''; err.textContent = x.message; go.disabled = false; sound('error', go)
-        setFace(x.needs2fa ? 'meh' : 'dead')
+        repaint(x.needs2fa ? 'meh' : 'dead')
         if (x.needs2fa) { codeField.hidden = false; f.code.focus() }
       }
     } },
-      h('div', { class: 'top' }, preview, h('div', {}, h('h2', { text: 'Add a MEGA account' }), h('p', { class: 'lede', text: 'Signs in first, so only working accounts get saved. Stored encrypted on this machine.' }))),
-      h('div', { class: 'field' }, h('label', { for: 'a-label', text: 'Label' }), f.label),
-      h('div', { class: 'field' }, h('span', { style: 'font-weight:600;font-size:13px', text: 'Colour' }), swatches(color, hex => { color = hex; setFace('smile') })),
+      h('div', { class: 'look' }, bot, h('div', { class: 'who' },
+        h('h2', { text: 'Add a MEGA account' }),
+        h('p', { class: 'lede', text: 'Signs in first, so only working accounts get saved. Stored encrypted on this machine.' }),
+        shuffle)),
+      h('div', { class: 'field' }, h('span', { style: 'font-weight:600;font-size:13px', text: 'Colour' }), swatches(color, hex => { color = hex; repaint() })),
       h('div', { class: 'field' }, h('label', { for: 'a-email', text: 'Email' }), f.email),
       h('div', { class: 'field' }, h('label', { for: 'a-pass', text: 'Password' }), f.password),
+      h('div', { class: 'field' }, h('label', { for: 'a-label', text: 'Label' }), f.label, h('span', { class: 'hint', text: 'Defaults to the part of the email before the @.' })),
       h('div', { class: 'field' }, h('label', { for: 'a-proxy', text: 'Proxy' }), f.proxy, h('span', { class: 'hint', text: PROXY_HINT })),
       codeField, err, status,
       h('div', { class: 'actions' }, btn({ class: 'btn ghost', text: 'Cancel', onclick: close }), go))
@@ -759,34 +786,34 @@ function addAccount () {
 }
 
 function editAccount (a) {
-  let color = colorOf(a)
+  let color = colorOf(a), seed = seedOf(a)
   sheet(close => {
     const label = h('input', { id: 'e-label', value: a.label, required: true, autofocus: true })
     const proxy = h('input', { id: 'e-proxy', class: 'mono', placeholder: a.proxy ? `keep ${a.proxy.scheme}://${a.proxy.host}` : 'socks5h://user:pass@host:1080', autocomplete: 'off', spellcheck: 'false' })
     const clear = h('input', { type: 'checkbox', id: 'e-clear' })
     const pass = h('input', { id: 'e-pass', type: 'password', autocomplete: 'new-password', placeholder: 'keep current' })
     const err = h('p', { class: 'err', role: 'alert' })
-    const preview = cap(color, faceOf(a), 64)
+    const preview = botCap(color, seed, faceOf(a), 72)
+    const shuffle = h('button', { class: 'btn sm', type: 'button', text: 'Shuffle bot', onclick: () => { seed = randomSeed(); sound('pop', shuffle); preview.set(color, seed, 'wink') } })
     proxy.oninput = () => proxy.setCustomValidity(proxyOk(proxy.value) ? '' : 'Start with socks5h://, socks5://, http:// or https://')
     clear.onchange = () => { proxy.disabled = clear.checked; sound('toggle', clear) }
     return h('form', { class: 'sheet', onsubmit: async e => {
       e.preventDefault()
-      const body = { label: label.value }
+      const body = { label: label.value, color, seed }
       if (clear.checked) body.proxy = ''
       else if (proxy.value.trim()) body.proxy = proxy.value.trim()
       if (pass.value) body.password = pass.value
       try {
         await api('PATCH', `/api/accounts/${a.id}`, body)
-        localStorage.setItem(`hub.color.${a.id}`, color)
         if ('proxy' in body) delete S.routes[a.id]
         if ('proxy' in body || body.password) { delete S.failed[a.id]; delete S.autoTried[a.id] }
         close(); await loadAccounts(); renderMain()
         toast('proxy' in body || body.password ? `Saved. ${label.value} signs in again with the new settings.` : 'Saved', { icon: 'check' })
       } catch (x) { err.textContent = x.message; sound('error') }
     } },
-      h('div', { class: 'top' }, preview, h('div', {}, h('h2', { text: `Edit ${a.label}` }), h('p', { class: 'lede', text: a.email }))),
+      h('div', { class: 'look' }, preview, h('div', { class: 'who' }, h('h2', { text: `Edit ${a.label}` }), h('p', { class: 'lede', text: a.email }), shuffle)),
       h('div', { class: 'field' }, h('label', { for: 'e-label', text: 'Label' }), label),
-      h('div', { class: 'field' }, h('span', { style: 'font-weight:600;font-size:13px', text: 'Colour' }), swatches(color, hex => { color = hex; preview.innerHTML = T.keycap({ color, face: 'smile', size: 64 }) })),
+      h('div', { class: 'field' }, h('span', { style: 'font-weight:600;font-size:13px', text: 'Colour' }), swatches(color, hex => { color = hex; preview.set(color, seed, faceOf(a)) })),
       h('div', { class: 'field' }, h('label', { for: 'e-proxy', text: 'Proxy' }), proxy, h('span', { class: 'hint', text: a.proxy ? 'Leave empty to keep the current proxy.' : PROXY_HINT })),
       a.proxy && h('label', { class: 'check' }, clear, 'Connect directly (remove proxy)'),
       h('div', { class: 'field' }, h('label', { for: 'e-pass', text: 'MEGA password' }), pass, h('span', { class: 'hint', text: 'Only if you changed it on MEGA.' })),
@@ -799,7 +826,7 @@ async function removeAccount (a) {
   if (!await confirmSheet({ title: `Remove ${a.label} from the hub?`, text: 'Its saved credentials are deleted here. Nothing on MEGA changes, and you can add it back later.', confirm: 'Remove', danger: true })) return
   try {
     await api('DELETE', `/api/accounts/${a.id}`)
-    delete S.routes[a.id]; delete S.quotas[a.id]; localStorage.removeItem(`hub.color.${a.id}`)
+    delete S.routes[a.id]; delete S.quotas[a.id]
     if (S.sel === a.id) S.sel = null
     await loadAccounts()
     if (!S.sel && S.accounts.length) select(S.accounts[0].id); else renderMain()
