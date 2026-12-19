@@ -172,9 +172,10 @@ dialog::backdrop { background: var(--backdrop) }
 /* gate */
 .gate { display: grid; place-items: center; height: 100%; padding: 16px }
 .gate form { width: min(380px, 100%); background: var(--card); border-radius: var(--r-card); padding: 32px 28px; box-shadow: var(--shadow-card); text-align: center }
-.gate .avatar { margin: 4px auto 8px }
+.gate .cap { display: grid; place-items: center; margin: 0 auto 6px }
 .gate h1 { font: 900 32px/1 var(--font-display); letter-spacing: -.035em; margin: 10px 0 8px }
 .gate p { color: var(--muted); margin: 0 0 22px }
+.gate .err { color: var(--danger); margin: 0 0 12px }
 .gate .field { text-align: left }
 .gate .btn { width: 100%; justify-content: center; height: 46px; margin-top: 4px }
 .spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--rule); border-top-color: var(--ink); animation: spin .8s linear infinite; flex: none }
@@ -328,14 +329,17 @@ function gate (mode) {
   const pw2 = setup ? h('input', { type: 'password', id: 'pw2', autocomplete: 'new-password', required: true }) : null
   const err = h('p', { class: 'err', role: 'alert' })
   const go = h('button', { class: 'btn primary', text: setup ? 'Create password' : 'Sign in', 'data-ui-sound': 'press' })
-  const HUB = '#ff8a1f', mascot = avatar(HUB, 'mega-hub', setup ? 'wink' : 'sleep', 88)
+  // the sign-in keycap is drawn by the engine in the browser: this screen is pre-auth, so it can't use /api/avatar
+  const mascot = raw('', 'cap')
+  const face = f => { mascot.innerHTML = T.keycap({ color: 'orange', face: f, size: 88 }) }
+  face(setup ? 'wow' : 'sleep')
   document.getElementById('root').replaceChildren(h('div', { class: 'gate' },
     h('form', { onsubmit: async e => {
       e.preventDefault(); err.textContent = ''
       if (setup && pw.value !== pw2.value) { err.textContent = 'The passwords don’t match.'; sound('error', go); return pw2.focus() }
       go.disabled = true
       try { await api('POST', setup ? '/api/setup' : '/api/login', { password: pw.value }); sound('success', go); boot() }
-      catch (x) { err.textContent = x.message; sound('error', go); go.disabled = false; pw.select(); mascot.set(HUB, 'mega-hub', 'dead') }
+      catch (x) { err.textContent = x.message; sound('error', go); go.disabled = false; pw.select(); face('dead') }
     } },
       mascot,
       h('h1', { text: setup ? 'Set up mega-hub' : 'mega-hub' }),
@@ -343,7 +347,7 @@ function gate (mode) {
       h('div', { class: 'field' }, h('label', { for: 'pw', text: 'Password' }), pw, setup && h('span', { class: 'hint', text: 'At least 8 characters.' })),
       setup && h('div', { class: 'field' }, h('label', { for: 'pw2', text: 'Confirm password' }), pw2),
       err, go)))
-  pw.oninput = () => mascot.set(HUB, 'mega-hub', pw.value ? 'focus' : (setup ? 'wink' : 'sleep'))
+  pw.oninput = () => face(pw.value ? 'focus' : (setup ? 'wow' : 'sleep'))
   pw.focus()
 }
 
