@@ -89,6 +89,11 @@ aside { display: flex; flex-direction: column; gap: 10px; min-width: 0; overflow
 .add { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 22px; border: 1.5px dashed var(--rule); background: transparent; cursor: pointer; text-align: left; width: 100%; color: var(--muted); font-weight: 600 }
 .add:hover { border-color: var(--muted); color: var(--ink) }
 .add .plus { width: 48px; height: 48px; border-radius: 28%; display: grid; place-items: center; background: var(--tile); color: var(--muted); margin: 2px }
+.repo { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 16px; color: var(--muted); font-size: 12.5px; font-weight: 500; text-decoration: none }
+.repo:hover { color: var(--ink); background: var(--tile) }
+.repo .star { color: #f59e0b }
+.repo small { display: block; font: 11px/1.4 var(--mono); color: var(--muted) }
+aside .repo { margin-top: auto }
 
 .look { display: flex; align-items: center; gap: 16px; margin-bottom: 18px }
 .look .who { flex: 1; min-width: 0 }
@@ -234,6 +239,7 @@ dialog.viewer { width: min(1100px, calc(100vw - 32px)) }
 .gate .err { color: var(--danger); margin: 0 0 12px }
 .gate .field { text-align: left }
 .gate .btn { width: 100%; justify-content: center; height: 46px; margin-top: 4px }
+.gate .repo { justify-content: center; margin: 14px 0 -10px }
 .spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--rule); border-top-color: var(--ink); animation: spin .8s linear infinite; flex: none }
 @keyframes spin { to { transform: rotate(360deg) } }
 
@@ -274,6 +280,9 @@ const ico = (name, cls = '') => {
 // engine-built SVG (rigged icons). Only engine output goes through innerHTML; user text never does.
 const raw = (html, cls) => { const e = document.createElement('span'); if (cls) e.className = cls; e.style.display = 'inline-flex'; e.innerHTML = html; return e }
 const tIcon = (name, size = 18, o = {}) => raw(T.icon(name, { size, ...o }))
+// a plain link: nothing loads from GitHub until it's clicked, and index.html is served no-referrer
+const repoLink = (...kids) => h('a', { class: 'repo', href: 'https://github.com/archclx/mega-hub', target: '_blank', rel: 'noopener noreferrer', 'data-motion-hover': 'star' },
+  raw(T.icon('star', { size: 18, variant: 'duotone' }), 'star'), ...kids)
 // account avatar: pixelbot rendered by the hub from the label (no third-party request); mood = the account's state
 const avatarUrl = (label, mood) => `/api/avatar?seed=${encodeURIComponent(label.trim().toLowerCase())}&mood=${mood}`
 function avatar (color, label, mood, size = 48) {
@@ -413,7 +422,7 @@ function gate (mode) {
       h('p', { text: setup ? 'Pick a password for this hub. Every MEGA account you add sits behind it.' : 'Enter your hub password.' }),
       h('div', { class: 'field' }, h('label', { for: 'pw', text: 'Password' }), pw, setup && h('span', { class: 'hint', text: 'At least 8 characters.' })),
       setup && h('div', { class: 'field' }, h('label', { for: 'pw2', text: 'Confirm password' }), pw2),
-      err, go)))
+      err, go, repoLink('Star mega-hub on GitHub'))))
   pw.oninput = press
   pw.focus()
 }
@@ -479,7 +488,8 @@ function renderSidebar () {
     h('div', { class: 'side-head' }, raw(megaLogo(28)), h('span', { class: 'wordmark', text: 'mega-hub' }), mute, gear),
     ...(S.accounts.length > 1 ? [allRow()] : []), // replaceChildren would print a null as text
     ...S.accounts.map(acctCard),
-    h('button', { class: 'add', type: 'button', 'data-ui-sound': 'press', onclick: addAccount }, h('span', { class: 'plus' }, ico('plus')), S.accounts.length ? 'Add account' : 'Add your first account'))
+    h('button', { class: 'add', type: 'button', 'data-ui-sound': 'press', onclick: addAccount }, h('span', { class: 'plus' }, ico('plus')), S.accounts.length ? 'Add account' : 'Add your first account'),
+    repoLink(h('span', {}, 'Like mega-hub? Star it on GitHub', h('small', { text: 'github.com/archclx/mega-hub' }))))
 }
 
 function allRow () {
