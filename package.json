@@ -1,6 +1,12 @@
 {
   "name": "mega-hub",
   "version": "0.1.0",
+  "description": "Self-hosted web UI for several MEGA accounts side by side, each through its own proxy.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/archclx/mega-hub.git"
+  },
   "private": true,
   "type": "module",
   "engines": {
