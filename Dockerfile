@@ -9,4 +9,6 @@ RUN mkdir /data && chown node:node /data
 VOLUME /data
 EXPOSE 8787
 USER node
+# robots.txt is served without a session, so it's a cheap liveness probe
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s CMD wget -qO /dev/null "http://127.0.0.1:${PORT}/robots.txt" || exit 1
 CMD ["node", "--disable-warning=ExperimentalWarning", "src/main.js"]
