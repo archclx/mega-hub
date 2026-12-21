@@ -10,9 +10,16 @@ const INLINE = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: '
   mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', ogg: 'audio/ogg', opus: 'audio/ogg', flac: 'audio/flac',
   pdf: 'application/pdf', txt: 'text/plain; charset=utf-8', md: 'text/plain; charset=utf-8', log: 'text/plain; charset=utf-8', csv: 'text/plain; charset=utf-8', json: 'text/plain; charset=utf-8' }
 // fixed allowlist: no path from the URL ever reaches the filesystem
+const pub = f => new URL(`../public/${f}`, import.meta.url)
 const ASSETS = {
-  '/assets/tactile.js': ['text/javascript', new URL('../public/assets/tactile.js', import.meta.url)],
-  '/assets/tokens.css': ['text/css', new URL('../public/assets/tokens.css', import.meta.url)]
+  '/assets/tactile.js': ['text/javascript; charset=utf-8', pub('assets/tactile.js')],
+  '/assets/tokens.css': ['text/css; charset=utf-8', pub('assets/tokens.css')],
+  '/robots.txt': ['text/plain; charset=utf-8', pub('robots.txt')],
+  '/manifest.webmanifest': ['application/manifest+json', pub('manifest.webmanifest')],
+  '/favicon.ico': ['image/x-icon', pub('favicon.ico')],
+  '/apple-touch-icon.png': ['image/png', pub('apple-touch-icon.png')],
+  '/icon-192.png': ['image/png', pub('icon-192.png')],
+  '/icon-512.png': ['image/png', pub('icon-512.png')]
 }
 
 const hashPassword = (pw, salt = randomBytes(16).toString('hex')) => `${salt}:${scryptSync(pw, salt, 32).toString('hex')}`
@@ -331,7 +338,7 @@ export function createApp ({ db, key, login = megaLogin, resume = megaResume }) 
     }
     if (req.method === 'GET' && ASSETS[url.pathname]) {
       const [type, file] = ASSETS[url.pathname]
-      res.writeHead(200, { 'content-type': `${type}; charset=utf-8`, 'cache-control': 'no-cache' })
+      res.writeHead(200, { 'content-type': type, 'cache-control': 'no-cache' })
       return res.end(readFileSync(file))
     }
     try {

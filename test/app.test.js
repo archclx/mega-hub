@@ -174,3 +174,14 @@ test('saved MEGA session resumes after restart instead of logging in again', asy
   await fourth.sessions.get('1')
   assert.equal(logins, 2)
 })
+
+test('icons, manifest and robots.txt are public with the right types', async t => {
+  const { base } = await start(t, async () => fakeStorage())
+  for (const [path, type] of [['/robots.txt', 'text/plain; charset=utf-8'], ['/favicon.ico', 'image/x-icon'], ['/apple-touch-icon.png', 'image/png'], ['/manifest.webmanifest', 'application/manifest+json']]) {
+    const r = await fetch(base + path)
+    assert.equal(r.status, 200, path)
+    assert.equal(r.headers.get('content-type'), type, path)
+  }
+  assert.match(await (await fetch(base + '/robots.txt')).text(), /Disallow: \/$/m)
+  for (const { src } of (await (await fetch(base + '/manifest.webmanifest')).json()).icons) assert.equal((await fetch(base + src)).status, 200, src)
+})
