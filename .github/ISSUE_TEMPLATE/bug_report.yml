@@ -1,0 +1,46 @@
+name: Bug report
+description: Something in mega-hub doesn't work the way it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Leave out emails, passwords, proxy credentials and share links. Security problems go through the Security tab, not here.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, what you got instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Add an account with a socks5h proxy
+        2. Open a folder with 500+ files
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: run
+    attributes:
+      label: How you run it
+      options: [Docker image (ghcr.io), docker compose from source, npm start]
+    validations:
+      required: true
+  - type: dropdown
+    id: proxy
+    attributes:
+      label: Proxy on the affected account
+      options: [None, socks5h, socks5, http/https, socks4]
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Image tag or commit (`git rev-parse --short HEAD`), plus browser.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Server log or browser console output
+      render: text
