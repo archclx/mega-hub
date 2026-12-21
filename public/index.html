@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>mega-hub</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='119.5 239.5 721 721'%3E%3Ccircle cx='480' cy='600' r='360.5' fill='%23d31b00'/%3E%3Cpath fill='%23fff' d='M267 454h85l128 130 129-130h82v293h-86V577.25L500.334 682h-40.668L355 577.25V747h-88z'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/assets/tokens.css">
 <script src="/assets/tactile.js"></script>
 <style>
@@ -57,7 +58,7 @@ svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor;
 #app.nosidebar { grid-template-columns: 0 1fr; gap: 0 }
 #app.nosidebar aside { visibility: hidden }
 aside { display: flex; flex-direction: column; gap: 10px; min-width: 0; overflow: auto; padding: 4px }
-.side-head { display: flex; align-items: center; gap: 6px; padding: 6px 4px 10px 8px }
+.side-head { display: flex; align-items: center; gap: 8px; padding: 6px 4px 10px 8px }
 .wordmark { font: 900 26px/1 var(--font-display); letter-spacing: -.035em; margin-right: auto }
 .chip { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px; border: 0; background: var(--chip); box-shadow: var(--shadow-chip), inset 0 0 0 1px var(--rule); font-size: 12px; font-weight: 500; cursor: pointer; color: var(--ink) }
 .chip[data-state="off"] { color: var(--muted) }
@@ -213,6 +214,14 @@ dialog.viewer { width: min(1100px, calc(100vw - 32px)) }
 .gate { display: grid; place-items: center; height: 100%; padding: 16px }
 .gate form { width: min(380px, 100%); background: var(--card); border-radius: var(--r-card); padding: 32px 28px; box-shadow: var(--shadow-card); text-align: center }
 .gate .cap { display: grid; place-items: center; margin: 0 auto 6px }
+/* MEGA mark as a physical key: the face sits on a darker rim and travels down when pressed */
+.mega .top { transition: transform 70ms var(--ease-out) }
+.mega.press .top { transform: translateY(22px) }
+.mega.shake { animation: mega-shake .42s var(--ease-out) }
+@keyframes mega-shake { 20%, 60% { transform: translateX(-6px) rotate(-4deg) } 40%, 80% { transform: translateX(6px) rotate(4deg) } }
+.side-head .mega { flex: none }
+.side-head .wordmark { font-size: 23px; white-space: nowrap }
+.side-head .chip { white-space: nowrap }
 .gate h1 { font: 900 32px/1 var(--font-display); letter-spacing: -.035em; margin: 10px 0 8px }
 .gate p { color: var(--muted); margin: 0 0 22px }
 .gate .err { color: var(--danger); margin: 0 0 12px }
@@ -362,6 +371,17 @@ function menu (x, y, items) {
 addEventListener('mousedown', e => { if (openMenu && !openMenu.contains(e.target)) { openMenu.remove(); openMenu = null } })
 const menuAt = (el, items) => { const r = el.getBoundingClientRect(); menu(r.left, r.bottom + 6, items) }
 
+// ---------- MEGA mark ----------
+let logoN = 0
+// the MEGA logo (public/assets/mega-nz.svg) drawn as a raised key; ids are per copy so gradients don't collide
+function megaLogo (size) {
+  const g = 'mg' + ++logoN
+  return `<svg class="mega" width="${size}" height="${Math.round(size * 750 / 721)}" viewBox="119.5 239.5 721 750" role="img" aria-label="MEGA">
+    <defs><radialGradient id="${g}" cx="36%" cy="28%" r="80%"><stop offset="0" stop-color="#ff5136"/><stop offset=".5" stop-color="#d31b00"/><stop offset="1" stop-color="#9e1300"/></radialGradient></defs>
+    <circle cx="480" cy="626" r="356" fill="#6f0d00"/>
+    <g class="top"><circle cx="480" cy="600" r="356" fill="url(#${g})"/><path fill="#fff" d="M267 454h85l128 130 129-130h82v293h-86V577.25L500.334 682h-40.668L355 577.25V747h-88z"/></g></svg>`
+}
+
 // ---------- auth gate ----------
 function gate (mode) {
   const setup = mode === 'setup'
@@ -369,17 +389,17 @@ function gate (mode) {
   const pw2 = setup ? h('input', { type: 'password', id: 'pw2', autocomplete: 'new-password', required: true }) : null
   const err = h('p', { class: 'err', role: 'alert' })
   const go = h('button', { class: 'btn primary', text: setup ? 'Create password' : 'Sign in', 'data-ui-sound': 'press' })
-  // the sign-in keycap is drawn by the engine in the browser: this screen is pre-auth, so it can't use /api/avatar
-  const mascot = raw('', 'cap')
-  const face = f => { mascot.innerHTML = T.keycap({ color: 'orange', face: f, size: 88 }) }
-  face(setup ? 'wow' : 'sleep')
+  // pre-auth screen, so the mark is inline SVG rather than anything served behind the login
+  const mascot = raw(megaLogo(88), 'cap'), mark = mascot.firstElementChild
+  const press = () => { mark.classList.add('press'); setTimeout(() => mark.classList.remove('press'), 90) }
+  const shake = () => { mark.classList.remove('shake'); void mark.getBoundingClientRect(); mark.classList.add('shake') }
   document.getElementById('root').replaceChildren(h('div', { class: 'gate' },
     h('form', { onsubmit: async e => {
       e.preventDefault(); err.textContent = ''
       if (setup && pw.value !== pw2.value) { err.textContent = 'The passwords don’t match.'; sound('error', go); return pw2.focus() }
       go.disabled = true
       try { await api('POST', setup ? '/api/setup' : '/api/login', { password: pw.value }); sound('success', go); boot() }
-      catch (x) { err.textContent = x.message; sound('error', go); go.disabled = false; pw.select(); face('dead') }
+      catch (x) { err.textContent = x.message; sound('error', go); go.disabled = false; pw.select(); shake() }
     } },
       mascot,
       h('h1', { text: setup ? 'Set up mega-hub' : 'mega-hub' }),
@@ -387,7 +407,7 @@ function gate (mode) {
       h('div', { class: 'field' }, h('label', { for: 'pw', text: 'Password' }), pw, setup && h('span', { class: 'hint', text: 'At least 8 characters.' })),
       setup && h('div', { class: 'field' }, h('label', { for: 'pw2', text: 'Confirm password' }), pw2),
       err, go)))
-  pw.oninput = () => face(pw.value ? 'focus' : (setup ? 'wow' : 'sleep'))
+  pw.oninput = press
   pw.focus()
 }
 
@@ -449,7 +469,7 @@ function renderSidebar () {
     { label: 'Sign out', icon: 'key', run: async () => { await api('POST', '/api/logout'); gate('login') } }
   ]) }, tIcon('gear', 18))
   aside.replaceChildren(
-    h('div', { class: 'side-head' }, h('span', { class: 'wordmark', text: 'mega-hub' }), mute, gear),
+    h('div', { class: 'side-head' }, raw(megaLogo(28)), h('span', { class: 'wordmark', text: 'mega-hub' }), mute, gear),
     ...(S.accounts.length > 1 ? [allRow()] : []), // replaceChildren would print a null as text
     ...S.accounts.map(acctCard),
     h('button', { class: 'add', type: 'button', 'data-ui-sound': 'press', onclick: addAccount }, h('span', { class: 'plus' }, ico('plus')), S.accounts.length ? 'Add account' : 'Add your first account'))
