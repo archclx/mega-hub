@@ -14,6 +14,7 @@ Include what you found, how to reproduce it, and what an attacker could do with 
 - Decrypted passwords, proxy URLs or sessions reaching the browser, the logs or the database
 - Getting past the hub password, or taking over first-run setup on an instance that already has one
 - Reading or writing files outside the fixed asset list
+- Using `/mcp` without a valid token, or an MCP tool that deletes for good, shares a file or returns credentials
 - CSRF or XSS in the hub UI, including through file names or previewed content
 
 ## Out of scope
