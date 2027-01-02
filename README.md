@@ -25,6 +25,7 @@ Self-hosted web UI for several MEGA accounts side by side. Each account gets a l
 - **The file work you'd expect.** Upload by drag and drop, download, preview images, video, audio, PDFs and text in place, create folders, rename, move, share and unshare links, and restore or delete for good from the Rubbish Bin.
 - **Keyboard first.** Arrow keys, Enter to open, Backspace to go up, F2 to rename, Delete to bin, the context-menu key for actions.
 - **No repeat logins.** MEGA flags accounts that sign in over and over, so sessions are saved encrypted and resumed after restarts. 2FA codes are asked for only when MEGA wants one.
+- **Open to AI agents.** A built-in [MCP](#ai-agents-mcp) server lets Claude and other agents search, read and organise every drive.
 - **Nothing to configure.** Set the hub password on first visit and add accounts from the sidebar.
 
 <p align="center"><img alt="Opening an account, a folder and a photo preview, then switching accounts" src="docs/demo.gif" width="100%"></p>
@@ -74,11 +75,34 @@ Use `socks5h://user:pass@host:port` so DNS lookups go through the proxy too. Use
 
 megajs's documented `httpAgent`/`httpsAgent` options are ignored on Node 18+ (it calls the built-in `fetch`), so a proxy set that way leaks your real IP. mega-hub passes its own `fetch`, and `test/mega.test.js` checks that login fails against a dead proxy.
 
+## AI agents (MCP)
+
+mega-hub is also an MCP server. Open the gear menu, choose **Connect an AI agent** and create a token. The dialog gives you a ready-made command for Claude Code:
+
+```sh
+claude mcp add --transport http mega-hub http://127.0.0.1:8787/mcp \
+  --header "Authorization: Bearer mhub_..."
+```
+
+Any other client that speaks Streamable HTTP and can send a header works too. An agent gets these tools, for every connected account:
+
+| Tool | What it does |
+| --- | --- |
+| `list_accounts` | Accounts with used and total space |
+| `list_folder`, `search_files` | Browse one drive, or find by name across all of them |
+| `read_text_file` | Read a text file in chunks |
+| `write_text_file` | Save a new text file, never over an existing one |
+| `create_folder`, `rename`, `move` | Organise |
+| `move_to_bin` | Move to the Rubbish Bin |
+
+There is no tool for deleting permanently, creating share links or managing accounts. Agents never see MEGA passwords, emails or proxies. What an agent reads goes to whichever AI provider it uses, over its own connection and not the account's proxy.
+
 ## Security
 
 - MEGA passwords, proxy URLs and saved sessions are stored AES-256-GCM encrypted. The key is generated into `data/secret.key`, or comes from `MEGA_HUB_KEY`. Lose the key and you have to re-add every account.
 - The hub password is stored as a scrypt hash. Browser sessions are HttpOnly SameSite=Strict cookies, held in memory, so a restart signs you out.
 - The server decrypts files in memory while streaming them, so it sees plaintext.
+- `/mcp` is off until you create a token. Only the token's SHA-256 hash is stored, it opens nothing but `/mcp`, and replacing or removing it in the hub takes effect at once.
 - It binds to loopback by default. Whoever opens it first sets the password, so don't expose it before you've done that, and put TLS in front of it.
 - `robots.txt` and a `noindex` tag keep the login page out of search engines.
 

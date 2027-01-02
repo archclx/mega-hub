@@ -187,6 +187,7 @@ dialog.viewer { width: min(1100px, calc(100vw - 32px)) }
 .field input:not([type=radio]):not([type=checkbox]) { height: 42px; padding: 0 14px; border-radius: 12px; border: 0; background: var(--tile); color: var(--ink); box-shadow: inset 0 0 0 1px var(--rule) }
 .field input:focus { outline: none; box-shadow: inset 0 0 0 2px var(--ink) }
 .field input.mono { font-family: var(--mono); font-size: 13px }
+.copy { display: flex; gap: 8px } .copy input { flex: 1; min-width: 0 }
 .hint { font-size: 12px; color: var(--muted) }
 .check { display: flex; gap: 8px; align-items: center; margin: -4px 0 14px; font-size: 13px }
 .err { color: var(--danger); margin: 0 0 12px; font-size: 13px; font-weight: 500 } .err:empty { display: none }
@@ -481,6 +482,7 @@ function renderSidebar () {
   T.muteButton(mute)
   const gear = h('button', { class: 'btn icon sm ghost', type: 'button', 'aria-label': 'Hub settings', title: 'Hub settings', onclick: e => menuAt(e.currentTarget, [
     { label: 'Change password…', icon: 'lock', run: changePassword },
+    { label: 'Connect an AI agent…', icon: 'send', run: connectAgent },
     '-',
     { label: 'Sign out', icon: 'key', run: async () => { await api('POST', '/api/logout'); gate('login') } }
   ]) }, tIcon('gear', 18))
@@ -1109,6 +1111,41 @@ function changePassword () {
       h('div', { class: 'field' }, h('label', { for: 'p-new', text: 'New password' }), nw, h('span', { class: 'hint', text: 'At least 8 characters.' })),
       err,
       h('div', { class: 'actions' }, btn({ class: 'btn ghost', text: 'Cancel', onclick: close }), h('button', { class: 'btn primary', text: 'Change password', 'data-ui-sound': 'press' })))
+  })
+}
+
+// MCP: the token is shown once, the hub only keeps its hash
+async function connectAgent () {
+  let enabled
+  try { ({ enabled } = await api('GET', '/api/mcp')) } catch (e) { return toast(e.message, { bad: true }) }
+  sheet(close => {
+    const err = h('p', { class: 'err', role: 'alert' })
+    const out = h('div')
+    const copyField = (id, label, value, hint) => h('div', { class: 'field' }, h('label', { for: id, text: label }),
+      h('div', { class: 'copy' }, h('input', { id, class: 'mono', readonly: true, value, onfocus: e => e.target.select() }),
+        btn({ class: 'btn', text: 'Copy', 'aria-label': `Copy ${label}`, onclick: () => navigator.clipboard.writeText(value).then(() => toast(`${label} copied`, { icon: 'check' }), () => document.getElementById(id).focus()) })),
+      hint && h('span', { class: 'hint', text: hint }))
+    const create = h('button', { class: 'btn primary', text: enabled ? 'Replace token' : 'Create token', autofocus: true, 'data-ui-sound': 'press' })
+    const off = btn({ class: 'btn danger', text: 'Turn off', hidden: !enabled, onclick: async () => {
+      try { await api('DELETE', '/api/mcp'); close(); toast('Agent access is off', { icon: 'lock' }) } catch (x) { err.textContent = x.message; sound('error') }
+    } })
+    return h('form', { class: 'sheet', onsubmit: async e => {
+      e.preventDefault(); err.textContent = ''; create.disabled = true
+      try {
+        const { token } = await api('POST', '/api/mcp'), url = `${location.origin}/mcp`
+        out.replaceChildren(
+          copyField('m-cmd', 'Claude Code command', `claude mcp add --transport http mega-hub ${url} --header "Authorization: Bearer ${token}"`),
+          copyField('m-url', 'Server URL', url, 'For any other MCP client that speaks Streamable HTTP.'),
+          copyField('m-tok', 'Bearer token', token, 'Copy it now. It won’t be shown again.'))
+        create.hidden = true; off.hidden = false; sound('success', out)
+        out.querySelector('button').focus()
+      } catch (x) { err.textContent = x.message; sound('error'); create.disabled = false }
+    } },
+      h('div', { class: 'top' }, h('div', {}, h('h2', { text: 'Connect an AI agent' }),
+        h('p', { class: 'lede', text: 'Claude and other MCP clients can browse, search, read and organise files in every connected account. They can’t delete for good, create share links or see your MEGA logins.' }))),
+      enabled && h('p', { class: 'hint', text: 'Agent access is on. Replacing the token disconnects agents that use the old one.' }),
+      out, err,
+      h('div', { class: 'actions' }, off, btn({ class: 'btn ghost', text: 'Close', onclick: close }), create))
   })
 }
 

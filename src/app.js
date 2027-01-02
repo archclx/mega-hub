@@ -1,9 +1,10 @@
-import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
+import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import http from 'node:http'
 import { encrypt, decrypt } from './crypto.js'
 import { login as megaLogin, resume as megaResume, sessionOf, egressIp, toItem, friendlyError } from './mega.js'
 import { avatarSvg, MOODS } from './avatar.js'
+import { createMcp } from './mcp.js'
 
 const INDEX = new URL('../public/index.html', import.meta.url)
 const INLINE = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', bmp: 'image/bmp',
@@ -27,6 +28,7 @@ const checkPassword = (pw, stored) => {
   const [salt, hash] = stored.split(':')
   return timingSafeEqual(Buffer.from(hash, 'hex'), scryptSync(pw, salt, 32))
 }
+const sha256 = s => createHash('sha256').update(s).digest()
 const HEX = /^#[0-9a-f]{6}$/i
 const look = body => {
   if (body.color != null && !HEX.test(body.color)) throw new HttpError(400, 'Colour must be a hex value like #ff8a1f.')
@@ -238,7 +240,9 @@ export function createApp ({ db, key, login = megaLogin, resume = megaResume }) 
 
   route('POST', '/api/a/(\\d+)/move', async ({ params: [id], body }) => {
     const s = await storage(id)
-    await node(s, body.node).moveTo(node(s, body.target, { dir: true }))
+    const f = node(s, body.node)
+    if (f === s.root || f === s.trash) throw new HttpError(400, 'cannot move root')
+    await f.moveTo(node(s, body.target, { dir: true }))
     return { ok: true }
   })
 
@@ -315,6 +319,16 @@ export function createApp ({ db, key, login = megaLogin, resume = megaResume }) 
     return { ok: true }
   })
 
+  // --- MCP: agents sign in with their own token; only its hash is stored, and no token means the endpoint is off ---
+  const mcpHash = () => db.prepare("select value from settings where key = 'mcp'").get()?.value
+  route('GET', '/api/mcp', () => ({ enabled: !!mcpHash() }))
+  route('POST', '/api/mcp', () => {
+    const token = 'mhub_' + randomBytes(32).toString('hex')
+    db.prepare("insert or replace into settings (key, value) values ('mcp', ?)").run(sha256(token).toString('hex'))
+    return { token }
+  })
+  route('DELETE', '/api/mcp', () => { db.prepare("delete from settings where key = 'mcp'").run(); return { ok: true } })
+
   const PUBLIC = new Set(['/api/state', '/api/setup', '/api/login'])
   route('GET', '/api/state', ({ req }) => ({ setup: !stored(), authed: tokens.has(cookieToken(req)) }))
 
@@ -330,6 +344,27 @@ export function createApp ({ db, key, login = megaLogin, resume = megaResume }) 
     req.on('error', reject)
   })
 
+  const invoke = async (method, path, ctx = {}) => {
+    for (const [m, re, fn] of routes) {
+      const match = m === method && re.exec(path)
+      if (match) return fn({ params: match.slice(1), ...ctx })
+    }
+    throw new HttpError(404, 'not found')
+  }
+
+  const mcp = createMcp({ api: invoke, storage, node, name })
+  const serveMcp = async (req, res) => {
+    // agents aren't browsers; refusing every Origin keeps web pages (DNS rebinding included) out
+    if (req.headers.origin) throw new HttpError(403, 'Browsers can’t use this endpoint.')
+    const hash = mcpHash()
+    const token = /^Bearer (\S+)$/i.exec(req.headers.authorization || '')?.[1]
+    if (!hash || !token || !timingSafeEqual(sha256(token), Buffer.from(hash, 'hex'))) {
+      res.setHeader('www-authenticate', 'Bearer')
+      throw new HttpError(401, 'Create an MCP token in the hub settings and send it as a Bearer token.')
+    }
+    return mcp(req, res)
+  }
+
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x')
     if (req.method === 'GET' && url.pathname === '/') {
@@ -342,21 +377,16 @@ export function createApp ({ db, key, login = megaLogin, resume = megaResume }) 
       return res.end(readFileSync(file))
     }
     try {
+      if (url.pathname === '/mcp') return await serveMcp(req, res)
       if (!PUBLIC.has(url.pathname) && !tokens.has(cookieToken(req))) throw new HttpError(401, 'Sign in first.')
       // SameSite=Strict covers CSRF in modern browsers; the JSON content type blocks plain form posts too
       if (['POST', 'PATCH', 'DELETE'].includes(req.method) && !String(req.headers['content-type']).startsWith('application/json')) throw new HttpError(415, 'JSON only.')
-      for (const [method, re, fn] of routes) {
-        const m = re.exec(url.pathname)
-        if (!m || method !== req.method) continue
-        const body = ['POST', 'PATCH'].includes(method) ? await readJson(req) : {}
-        const out = await fn({ params: m.slice(1), query: url.searchParams, body, req, res })
-        if (!res.headersSent) {
-          res.writeHead(200, { 'content-type': 'application/json' })
-          res.end(JSON.stringify(out ?? {}))
-        }
-        return
+      const body = ['POST', 'PATCH'].includes(req.method) ? await readJson(req) : {}
+      const out = await invoke(req.method, url.pathname, { query: url.searchParams, body, req, res })
+      if (!res.headersSent) {
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify(out ?? {}))
       }
-      throw new HttpError(404, 'not found')
     } catch (e) {
       if (res.headersSent) return res.destroy()
       res.writeHead(e.status || 502, { 'content-type': 'application/json' })

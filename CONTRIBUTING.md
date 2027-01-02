@@ -1,6 +1,6 @@
 # Contributing to mega-hub
 
-Thanks for taking a look. mega-hub is small on purpose: one Node process, one HTML file, five runtime dependencies, no build step. Contributions that keep it that way get merged fastest.
+Thanks for taking a look. mega-hub is small on purpose: one Node process, one HTML file, eight runtime dependencies, no build step. Contributions that keep it that way get merged fastest.
 
 ## Setup
 
@@ -24,6 +24,7 @@ You don't need a MEGA account to work on most of the code. `test/app.test.js` bu
 | --- | --- |
 | `src/main.js` | Entry point: reads env, loads or generates the encryption key, starts the server |
 | `src/app.js` | HTTP server, routes, hub auth, MEGA session handling |
+| `src/mcp.js` | MCP server: the tools agents can call |
 | `src/mega.js` | megajs wrapper: proxied `fetch`, login, session resume, error messages |
 | `src/crypto.js` | AES-256-GCM for passwords, proxies and sessions at rest |
 | `src/db.js` | SQLite schema and migrations |
@@ -40,6 +41,7 @@ These protect people's accounts. A PR that breaks one won't be merged, however n
 - **Secrets stay encrypted and server-side.** MEGA passwords, proxy URLs (they often carry credentials) and sessions are encrypted with `encrypt()` before they touch the database. The UI only ever sees a proxy's scheme and host. Never log or return a decrypted value.
 - **No path from a URL reaches the filesystem.** Static files are served from the fixed `ASSETS` map in `src/app.js`. To add a public file, add one entry there and a test.
 - **No third-party requests from the UI.** No CDNs, web fonts or analytics. The hub often runs behind a proxy for privacy reasons.
+- **Agents can't do anything irreversible.** No MCP tool deletes for good, makes a file public or returns credentials. File names and contents can carry instructions aimed at the agent, so assume it can be tricked.
 - **Don't trigger extra MEGA logins.** MEGA flags accounts that log in repeatedly. Resume saved sessions; only fall back to a password login when the session is actually dead.
 
 ## Making a change
